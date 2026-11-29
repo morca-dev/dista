@@ -1696,14 +1696,18 @@ struct Head(Movable):
                 if self._known(f.object_id):
                     return
                 self._hold(f.object_id)
+                # A `TaskMany`'s other results, held like its first.
+                for k in range(1, many):
+                    var part = f.object_id + UInt64(k)
+                    if not self._known(part):
+                        self._hold(part)
                 if self._adopt(f.object_id):
+                    # Its worker answers the first result last, so a worker
+                    # that reported the first reported the others too.
+                    for k in range(1, many):
+                        _ = self._adopt(f.object_id + UInt64(k))
                     return
                 if many > 0:
-                    # A `TaskMany`'s other results, held like its first.
-                    for k in range(1, many):
-                        var part = f.object_id + UInt64(k)
-                        if not self._known(part):
-                            self._hold(part)
                     self._many[f.object_id] = many
                 if window >= 0:
                     self._streams[f.object_id] = 0

@@ -1257,7 +1257,7 @@ it.
 | # | PR | Gate | Size |
 |---|---|---|---|
 | 1 | **Done.** **Partition and Reduce**: the two operators, `WithLike`, `ManyLike.Part`'s bound, the checks, the two-chain executor, results by partition, raised errors failing the flow, `partition_of`. | `tests/test_flow_partition.mojo` in local mode: test_shuffle's group-by as a flow, 8 inputs of 20 batches, `parts` 4, equal to one process's `Dict`; inputs with no batches, and a partition no key reaches, each handed out once; a raising split fails the flow and leaves the stores empty; two runs give bit-identical float sums; `tests/compile_fail` cases for a `Reduce` without a `Partition`, a piece type that doesn't match, and a `Reduce` whose task doesn't take an `Int`. | ~800 |
-| 2 | **Losses**: the barrier's piece check, rerun before it, the clear failure after it, per-partition bytes in `stats`. | `tests/flow_loss.sh`, partition case: the worker holding the most pieces killed before the barrier gives exact results with at least one rerun; killed while reducers run, the flow fails with the message and the stores are empty. `tests/head_restart.sh` with a partition flow restarted before its barrier finishes exact. | ~500 |
+| 2 | **Done.** **Losses**: the barrier's piece check, rerun before it, the clear failure after it, per-partition bytes in `stats`. | `tests/flow_loss.sh`, partition case: the worker holding the most pieces killed before the barrier gives exact results with at least one rerun; killed while reducers run, the flow fails with the message and the stores are empty. `tests/head_restart.sh` with a partition flow restarted before its barrier finishes exact. | ~500 |
 | 3 | **Pieces stay on their worker**: a flag on the task-many frames so a `Partition`'s pieces are stored whatever their size. | 2,000 pieces of 10 KB: the head's memory doesn't grow with them. With `DISTA_STORE_BYTES` room for a quarter of the pieces, the rest spill, the result is exact and the spill files are gone when the run ends. A program that doesn't set the flag sends the bytes it sent before. | ~400 |
 | 4 | **bench/shuffle as a flow**: `deploy/shuffle_flow.mojo`, printing the same `ANSWER` and `TOP` lines; `bench/shuffle/README.md` updated. | `TAXI_MODE=both` passes on the local table: the flow's answer equals one process's and the hand-written version's. CI builds it. | ~300 |
 | 5 | **The runs on `sai`** and their write-up in `bench/shuffle/results/`, as `bench/embed` did: the flow, the hand-written dista version and Ray (`shuffle_ray.py`) on the same table, workers and CPU sets, `PARTS` 16 and 64, 3 passes each, time and peak memory (the sum of PSS over the job's processes). Then the flow again with `DISTA_STORE_BYTES` at a quarter of the pieces' bytes. | The bars below. | write-up |
@@ -1284,6 +1284,46 @@ it.
   executor's first chain ends at `FlowRun.L`, the operator before the
   `Partition`; a flow without one has `L` its last operator and runs the
   same code as before.
+
+**PR 2, as built.** What differs from the plan above, and why:
+
+- A partition task's own loss (its worker gone while it ran, or a batch it
+  was given lost) reads its input again too, from the scan of finished
+  tasks in `FlowRun._advance`, as the barrier's check does for a lost
+  piece. Both count in the `Partition`'s `reruns`, within `retries`, and
+  `_rerun` releases all `parts` pieces of the attempt, the first once it
+  settles. Any other error fails the flow, as in PR 1.
+- The error after the barrier is the loss as dista gives it, named as PR 1
+  names errors, with a suffix: `operator 2 (Reduce m::merge) failed on
+  partition 1: input failed: result … lost: …; lost after the reducers
+  started, which a flow doesn't rerun: run the flow again`. What was lost
+  may be a piece or the reducer's own worker, so it doesn't say "a piece".
+- Sizes: the driver knows every piece's without fetching, inline ones too,
+  since it keeps their bytes (`Client._results`); stored ones come from
+  the located frame (`Location.size`). The new `Client.size_of` gives
+  either. `FlowStats.partition_bytes` is counted when the barrier passes,
+  before the reducers release the pieces, so it is 0 until then; it is
+  the encoded bytes. A stored piece claimed back from a restarted head
+  that hasn't said where it is yet has no size then, and is counted in
+  `FlowStats.unsized_pieces` instead.
+- A fix in the head: a restarted head adopting a re-sent `TaskMany` whose
+  results a rejoining worker had already reported delivered the first
+  result only, and dropped the others (`Head`, `KIND_TASK_AFTER`). The
+  partition flow in `tests/head_restart.sh` found it: its second
+  reducer failed with "an input was released before this task ran".
+- `tests/flow_loss.sh` runs three cases (map, partition, reduce). In the
+  partition case the worker killed is the one with the most pieces other
+  than the one whose partition task waits, so the barrier's check is what
+  finds the loss; the partition task's own loss is in
+  `tests/test_flow_partition.mojo`, in local mode, as `tests/test_flow.mojo`
+  kills a `Map`'s worker. The reduce case runs one reducer at a time, so
+  the next reducer is submitted on pieces already lost.
+- The partition flow in `tests/head_restart.sh` (and `tests/cli.sh`) runs
+  on two workers of a group of its own, `shuffle`, so its streams and
+  partition tasks don't wait behind the other work for the one free slot.
+- A loss the driver hasn't read yet when the barrier passes is found after
+  it, and fails the flow. The window is the time between the worker going
+  and the head's error reaching the driver.
 
 **Bars for PR 5** (to confirm): every answer exact against one process;
 the flow's median pass within 15% of the hand-written version's and no

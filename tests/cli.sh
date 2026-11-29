@@ -36,9 +36,14 @@ for prog in cli-smoke cli-smoke cli-restart cli-restart cli-restart cli-restart;
   workers+=($!); pids+=($!)
 done
 # The restart driver's gpu actor takes one worker of group gpu and its gpu
-# tasks the other, as in tests/head_restart.sh.
+# tasks the other, as in tests/head_restart.sh; its group-by runs on two
+# workers of group shuffle.
 for _ in 1 2; do
   DISTA_GROUP=gpu DISTA_ROLE=worker ./build/cli-restart >> build/cli-workers.log 2>&1 &
+  workers+=($!); pids+=($!)
+done
+for _ in 1 2; do
+  DISTA_GROUP=shuffle DISTA_ROLE=worker ./build/cli-restart >> build/cli-workers.log 2>&1 &
   workers+=($!); pids+=($!)
 done
 

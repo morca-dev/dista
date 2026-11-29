@@ -64,9 +64,13 @@ with no batches makes none. That is a barrier: once every input's pieces
 exist, reducer `j` runs on piece `j` of every input, in input order, and the
 operators after it on its result. `next` then hands out one partition at a
 time, `input` its index, and `run` returns the results by partition. An
-error from the `Partition` on fails the flow, a loss there included: only
-the operators before it read an input again. See DESIGN.md, "Keyed
-partitions in flows".
+error from the `Partition` on fails the flow. A loss before the barrier (a
+partition task's, or a piece's, found when the barrier checks every piece)
+reads that input again, within `retries`, and makes its pieces again. A
+loss after it (a reducer's, a piece's it needed, or a later operator's)
+fails the flow, naming the operator and the partition: a flow doesn't
+rebuild those, so the job runs again. `stats` gives each partition's bytes
+once the barrier has passed. See DESIGN.md, "Keyed partitions in flows".
 """
 
 from std.reflection import reflect
@@ -295,6 +299,14 @@ struct Reduce[T: WithLike, budget: Int = 16](OpLike):
         for id in inputs:
             refs.append(ObjectRef[NoneType](id))
         return c.remote[Self.T](rebind[Self.T.A](j), refs).id
+
+
+comptime LOST_AFTER_BARRIER = (
+    "; lost after the reducers started, which a flow doesn't rerun: run the"
+    " flow again"
+)
+"""What follows a loss from the `Reduce` on in a flow's error (DESIGN.md,
+"Keyed partitions in flows", Failures)."""
 
 
 def partition_of(key: Int, parts: Int) -> Int:
@@ -558,10 +570,27 @@ struct FlowStats(Copyable, Movable, Writable):
     """Per operator, the read first."""
     var inputs_done: Int
     """Inputs handed out by `next`."""
+    var partition_bytes: List[Int]
+    """With a `Partition`, per partition, the encoded bytes of its pieces
+    from every input, which show skew: counted when the barrier passes,
+    from what the driver knows without fetching, so 0 before then. Empty
+    without a `Partition`."""
+    var unsized_pieces: Int
+    """Pieces whose size the driver didn't know at the barrier, left out of
+    `partition_bytes`: a stored piece claimed back from a restarted head
+    that hadn't said where it is yet."""
 
-    def __init__(out self, var ops: List[OpStats], inputs_done: Int):
+    def __init__(
+        out self,
+        var ops: List[OpStats],
+        inputs_done: Int,
+        var partition_bytes: List[Int] = List[Int](),
+        unsized_pieces: Int = 0,
+    ):
         self.ops = ops^
         self.inputs_done = inputs_done
+        self.partition_bytes = partition_bytes^
+        self.unsized_pieces = unsized_pieces
 
     def reruns(self) -> Int:
         """Inputs read again, at every operator."""
@@ -574,6 +603,15 @@ struct FlowStats(Copyable, Movable, Writable):
         writer.write("inputs done ", self.inputs_done)
         for k in range(len(self.ops)):
             writer.write("; operator ", k, ": ", self.ops[k])
+        if len(self.partition_bytes) > 0:
+            writer.write("; partition bytes [")
+            for j in range(len(self.partition_bytes)):
+                if j > 0:
+                    writer.write(", ")
+                writer.write(self.partition_bytes[j])
+            writer.write("]")
+            if self.unsized_pieces > 0:
+                writer.write(", ", self.unsized_pieces, " pieces unsized")
 
 
 struct FlowRun[*Ops: OpLike](Movable):
@@ -631,6 +669,10 @@ struct FlowRun[*Ops: OpLike](Movable):
     """The next partition to submit a reducer for."""
     var _part_results: List[List[UInt64]]
     """Per partition, its result from the last operator."""
+    var _part_bytes: List[Int]
+    """Per partition, its pieces' bytes, counted at the barrier."""
+    var _unsized: Int
+    """Pieces whose size wasn't known at the barrier."""
     var _items: List[Int]
     """Per input, how many items its stream put; -1 until it has ended."""
     var _through: List[Int]
@@ -683,6 +725,8 @@ struct FlowRun[*Ops: OpLike](Movable):
         self._part_results = List[List[UInt64]](capacity=Self.PARTS)
         for _ in range(Self.PARTS):
             self._part_results.append(List[UInt64]())
+        self._part_bytes = List[Int](length=Self.PARTS, fill=0)
+        self._unsized = 0
         self._items = List[Int](length=n, fill=-1)
         self._through = List[Int](length=n, fill=0)
         self._finished = List[Int]()
@@ -706,7 +750,8 @@ struct FlowRun[*Ops: OpLike](Movable):
         is cancelled, what's held is released, and this raises the error
         with the operator and the input it came from, as it does on every
         call after. So does a loss on an input already read again `retries`
-        times.
+        times, and with a `Partition` a loss after the reducers started,
+        which names the partition.
         """
         if self._failure != "":
             raise Error(self._failure)
@@ -735,11 +780,7 @@ struct FlowRun[*Ops: OpLike](Movable):
                     # Rebuilding a partition's result is for later (DESIGN.md,
                     # "Keyed partitions in flows", Failures).
                     raise Error(
-                        Self._describe(Self.N - 1),
-                        " failed on partition ",
-                        input,
-                        ": ",
-                        lost,
+                        Self._failed_on_partition(Self.N - 1, input, lost)
                     )
                 if not is_loss(lost):
                     raise Error(
@@ -780,7 +821,9 @@ struct FlowRun[*Ops: OpLike](Movable):
                     self._reruns[k],
                 )
             )
-        return FlowStats(ops^, self._handed)
+        return FlowStats(
+            ops^, self._handed, self._part_bytes.copy(), self._unsized
+        )
 
     # ── the executor ─────────────────────────────────────────────────────
 
@@ -841,6 +884,17 @@ struct FlowRun[*Ops: OpLike](Movable):
                 )
                 return String("operator ", i, " (", kind, " ", name, ")")
         return String("operator ", op)
+
+    @staticmethod
+    def _failed_on_partition(op: Int, j: Int, why: String) -> String:
+        """The error for operator `op`, from the `Reduce` on, failing on
+        partition `j`: a loss there says it isn't rerun."""
+        var msg = String(
+            Self._describe(op), " failed on partition ", j, ": ", why
+        )
+        if is_loss(why):
+            msg += LOST_AFTER_BARRIER
+        return msg^
 
     @staticmethod
     def _shares_group() -> Bool:
@@ -954,12 +1008,18 @@ struct FlowRun[*Ops: OpLike](Movable):
             return
         # The worker answers a task's pieces last first, so with its first
         # here every one of them is: their errors are known without fetching.
+        # A piece lost with its worker reads its input again; any other
+        # error fails the flow.
+        var lost = List[Int]()
+        var why = List[String]()
         for i in range(len(self._inputs)):
             if self._pieces[i] == 0:
                 continue
             for k in range(Self.PARTS):
                 var err = c.error_of(self._pieces[i] + UInt64(k))
-                if err:
+                if not err:
+                    continue
+                if not is_loss(err.value()):
                     raise Error(
                         Self._describe(Self.P),
                         " failed on input ",
@@ -967,6 +1027,23 @@ struct FlowRun[*Ops: OpLike](Movable):
                         ": ",
                         err.value(),
                     )
+                lost.append(i)
+                why.append(err.value())
+                break
+        if len(lost) > 0:
+            for j in range(len(lost)):
+                self._rerun(c, lost[j], Self.P, why[j])
+            return
+        # Each partition's bytes, before the reducers release the pieces.
+        for i in range(len(self._inputs)):
+            if self._pieces[i] == 0:
+                continue
+            for k in range(Self.PARTS):
+                var size = c.size_of(self._pieces[i] + UInt64(k))
+                if size:
+                    self._part_bytes[k] += size.value()
+                else:
+                    self._unsized += 1
         self._barrier = True
 
     def _reduce(mut self, mut c: Client) raises:
@@ -1096,17 +1173,13 @@ struct FlowRun[*Ops: OpLike](Movable):
                     var err = c.error_of(b.id)
                     if not err:
                         continue
-                    # From the `Partition` on, a loss fails the flow too:
+                    # After the `Partition`, a loss fails the flow too:
                     # rerunning there is for later (DESIGN.md, "Keyed
-                    # partitions in flows", Failures).
-                    if Self.P >= 0 and k >= Self.P:
+                    # partitions in flows", Failures). A partition task's
+                    # loss reads its input again, as before it.
+                    if Self.P >= 0 and k > Self.P:
                         raise Error(
-                            Self._describe(k),
-                            " failed on input " if k
-                            == Self.P else " failed on partition ",
-                            b.input,
-                            ": ",
-                            err.value(),
+                            Self._failed_on_partition(k, b.input, err.value())
                         )
                     if not is_loss(err.value()):
                         raise Error(
@@ -1224,8 +1297,8 @@ struct FlowRun[*Ops: OpLike](Movable):
             if not s._ended:  # a stream whose end failed has nothing left
                 c.cancel(s)
                 self._dropped.append(s^)
-        # Only the operators run per input: a loss from the `Partition` on
-        # fails the flow.
+        # Only the operators run per input, and the `Partition`: a loss after
+        # it fails the flow.
         for j in range(1, Self.L + 1):
             var still = List[_Batch]()
             for b in self._running[j]:
@@ -1246,6 +1319,26 @@ struct FlowRun[*Ops: OpLike](Movable):
             if id != 0:
                 c.release(ObjectRef[NoneType](id))
         self._results[input].clear()
+        comptime if Self.P >= 0:
+            # Its partition task, running or finished: every piece of that
+            # attempt goes, the first once it has settled.
+            var still = List[_Batch]()
+            for b in self._running[Self.P]:
+                if b.input != input:
+                    still.append(b)
+                    continue
+                c.cancel(ObjectRef[NoneType](b.id))
+                self._abandoned.append(b.id)
+                for k in range(1, Self.PARTS):
+                    c.release(ObjectRef[NoneType](b.id + UInt64(k)))
+            self._running[Self.P] = still^
+            if self._pieces[input] != 0:
+                for k in range(Self.PARTS):
+                    c.release(
+                        ObjectRef[NoneType](self._pieces[input] + UInt64(k))
+                    )
+                self._pieces[input] = 0
+                self._partitioned -= 1
         var waiting = List[Int]()
         for w in self._waiting:
             if w != input:

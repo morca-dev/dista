@@ -29,6 +29,13 @@ stream at a time, which takes a worker of its own. The driver takes its
 first input before sending the rest, so the next input's stream is open,
 held by its window, when the head restarts. It is interrupted, the flow
 reads that input again, and its results must be exact.
+
+A flow with a `Partition` runs on two workers of group shuffle, a group-by
+of 3 inputs into 2 partitions whose pieces, 80 KB each, stay on the workers
+that made them. The last input's partition task waits for `RESTART_GATE`,
+and the driver is inside the flow's `next` when the head restarts: before
+its barrier, with the other inputs' pieces made. The workers rejoin with
+them, and the partitions must come out exact.
 """
 
 from std.os import getenv
@@ -36,8 +43,8 @@ from std.os.path import exists
 from std.time import sleep
 
 from dista import Actor, Emit, Method, ObjectRef, Runtime, Seq, Task
-from dista import TaskLike, TaskStream
-from dista.flow import Flow, FlowRun, Map, Read
+from dista import TaskLike, TaskMany, TaskStream, TaskWith
+from dista.flow import Flow, FlowRun, Map, Partition, Read, Reduce
 
 
 def blob(n: Int) -> String:
@@ -107,6 +114,56 @@ def flow_items(i: Int, mut out: Emit[Int]) raises:
         out.put(i * 100 + k)
 
 
+def _on_shuffle() raises:
+    if getenv("DISTA_GROUP") != "shuffle":
+        raise Error("ran outside group shuffle")
+
+
+def key_of(i: Int, b: Int, r: Int) -> Int:
+    """Input `i`'s batch `b`'s row `r`'s key."""
+    return (i * 7_919 + (b * 1_000 + r) * 104_729) % KEYS
+
+
+def key_items(i: Int, mut out: Emit[Seq[Int]]) raises:
+    """Input `i`'s batches of keys; the first starts with `i`."""
+    _on_shuffle()
+    for b in range(KEY_BATCHES):
+        var batch = Seq[Int]()
+        if b == 0:
+            batch.append(i)
+        for r in range(1_000):
+            batch.append(key_of(i, b, r))
+        out.put(batch)
+
+
+def count_keys(batches: Seq[Seq[Int]]) raises -> Seq[Seq[Int]]:
+    """An input's keys counted, dense, split by `key % PARTS`: key
+    `j + PARTS * x`'s count is at `x` of piece `j`. The last input waits for
+    the gate, so the head restarts before the flow's barrier."""
+    _on_shuffle()
+    var parts = List[Seq[Int]]()
+    for _ in range(PARTS):
+        parts.append(Seq[Int](List[Int](length=KEYS // PARTS, fill=0)))
+    for b in range(len(batches)):
+        ref batch = batches.items[b]
+        for r in range(1 if b == 0 else 0, len(batch)):
+            var key = batch.items[r]
+            parts[key % PARTS].items[key // PARTS] += 1
+    if len(batches) > 0 and batches.items[0].items[0] == KEY_INPUTS - 1:
+        wait_for_gate()
+    return Seq[Seq[Int]](parts^)
+
+
+def add_counts(j: Int, pieces: Seq[Seq[Int]]) raises -> Seq[Int]:
+    """Partition `j`'s counts, every input's added up."""
+    _on_shuffle()
+    var out = List[Int](length=KEYS // PARTS, fill=0)
+    for p in range(len(pieces)):
+        for x in range(len(pieces.items[p])):
+            out[x] += pieces.items[p].items[x]
+    return Seq[Int](out^)
+
+
 comptime Blob = Task[Int, String, blob]
 comptime TotalLength = Task[Seq[String], Int, total_length]
 comptime Square = Task[Int, Int, square]
@@ -117,6 +174,13 @@ comptime FlowItems = TaskStream[Int, Int, flow_items]
 comptime GpuSquare = Task[Int, Int, gpu_square, group="gpu"]
 comptime GpuCounter = Actor[Counter, Int, new_gpu_counter, group="gpu"]
 comptime GpuAdd = Method[GpuCounter, Int, Int, gpu_add]
+comptime KeyItems = TaskStream[Int, Seq[Int], key_items, group="shuffle"]
+comptime CountKeys = TaskMany[
+    Seq[Seq[Int]], Seq[Int], count_keys, group="shuffle"
+]
+comptime AddCounts = TaskWith[
+    Int, Seq[Int], Seq[Int], add_counts, group="shuffle"
+]
 
 comptime CALLS = 300
 comptime GPU_CALLS = 200
@@ -126,6 +190,14 @@ comptime FLOW_ITEMS = 30
 comptime SquaresRead = Read[FlowItems, streams=1, window=4]
 comptime SquaresMap = Map[Square, budget=4]
 comptime Squares = Flow[SquaresRead, SquaresMap]
+comptime KEY_INPUTS = 3
+comptime KEY_BATCHES = 4
+comptime KEYS = 20_000
+comptime PARTS = 2
+comptime KeysRead = Read[KeyItems, streams=2]
+comptime KeysPartition = Partition[CountKeys, PARTS]
+comptime KeysReduce = Reduce[AddCounts]
+comptime KeyCounts = Flow[KeysRead, KeysPartition, KeysReduce]
 
 
 def wait_for_gate() raises:
@@ -170,6 +242,9 @@ def main() raises:
         GpuCounter,
         GpuAdd,
         FlowItems,
+        KeyItems,
+        CountKeys,
+        AddCounts,
     ](workers=4)
     # Far more items than its window: it can't end before the restart.
     var s = rt.stream[CountSlowly](1_000_000, window=4)
@@ -201,6 +276,18 @@ def main() raises:
     var squares = List[ObjectRef[Int]]()
     for i in range(400):
         squares.append(rt.remote[Square](i))
+    # The group-by's barrier waits for the gate: the head restarts while
+    # this `next` waits for it.
+    var resumed = rt.client()._resumes
+    var keys = KeyCounts.start(rt, [0, 1, 2])
+    var counts = List[Seq[Int]](length=PARTS, fill=Seq[Int]())
+    while True:
+        var r = keys.next(rt)
+        if not r:
+            break
+        var done = r.take()
+        counts[done.input] = rt.take(done.refs[0])
+    resumed = rt.client()._resumes - resumed
     wait_for_gate()
     if not getenv("RESTART_GATE"):
         # No restart is coming (tests/cli.sh): the stream would run for ever.
@@ -237,6 +324,28 @@ def main() raises:
         "results exact,",
         flow.stats().reruns(),
         "inputs read again",
+    )
+    var want = List[Int](length=KEYS, fill=0)
+    for i in range(KEY_INPUTS):
+        for b in range(KEY_BATCHES):
+            for r in range(1_000):
+                want[key_of(i, b, r)] += 1
+    for key in range(KEYS):
+        var got = counts[key % PARTS].items[key // PARTS]
+        if got != want[key]:
+            raise Error(
+                "key ", key, " counted ", got, " times, not ", want[key]
+            )
+    var key_stats = keys.stats()
+    print(
+        "group-by:",
+        KEY_INPUTS * KEY_BATCHES * 1_000,
+        "keys counted exactly,",
+        key_stats.reruns(),
+        "inputs read again,",
+        resumed,
+        "head restarts in it;",
+        key_stats,
     )
     var sum = 0
     for r in squares:
