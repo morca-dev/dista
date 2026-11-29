@@ -70,4 +70,5 @@ from dista.task import (
     TaskLike,
     TaskMany,
     TaskWith,
+    WithLike,
 )

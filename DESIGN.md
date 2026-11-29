@@ -1205,8 +1205,8 @@ number of inputs that will have batches isn't known before then.
 - **Empty partitions.** A partition with no keys still has an (empty)
   piece from every input, and its reducer runs on them: every index from 0
   to `parts - 1` is handed out exactly once. With no batches at all, every
-  reducer runs on an empty list; PR 1 checks the head takes a reducer with
-  no inputs.
+  reducer runs on an empty list. The head takes a reducer with no inputs
+  (*verified* in PR 1, `tests/test_flow_partition.mojo`).
 - **The check.** Exact equality with one process, as
   `tests/test_shuffle.mojo` does: integer sums exactly, every key once.
   The bench keeps its rules (counts and the top 10 exactly, sums to 1e-9).
@@ -1256,11 +1256,34 @@ it.
 
 | # | PR | Gate | Size |
 |---|---|---|---|
-| 1 | **Partition and Reduce**: the two operators, `WithLike`, `ManyLike.Part`'s bound, the checks, the two-chain executor, results by partition, raised errors failing the flow, `partition_of`. | `tests/test_flow_partition.mojo` in local mode: test_shuffle's group-by as a flow, 8 inputs of 20 batches, `parts` 4, equal to one process's `Dict`; inputs with no batches, and a partition no key reaches, each handed out once; a raising split fails the flow and leaves the stores empty; two runs give bit-identical float sums; `tests/compile_fail` cases for a `Reduce` without a `Partition`, a piece type that doesn't match, and a `Reduce` whose task doesn't take an `Int`. | ~800 |
+| 1 | **Done.** **Partition and Reduce**: the two operators, `WithLike`, `ManyLike.Part`'s bound, the checks, the two-chain executor, results by partition, raised errors failing the flow, `partition_of`. | `tests/test_flow_partition.mojo` in local mode: test_shuffle's group-by as a flow, 8 inputs of 20 batches, `parts` 4, equal to one process's `Dict`; inputs with no batches, and a partition no key reaches, each handed out once; a raising split fails the flow and leaves the stores empty; two runs give bit-identical float sums; `tests/compile_fail` cases for a `Reduce` without a `Partition`, a piece type that doesn't match, and a `Reduce` whose task doesn't take an `Int`. | ~800 |
 | 2 | **Losses**: the barrier's piece check, rerun before it, the clear failure after it, per-partition bytes in `stats`. | `tests/flow_loss.sh`, partition case: the worker holding the most pieces killed before the barrier gives exact results with at least one rerun; killed while reducers run, the flow fails with the message and the stores are empty. `tests/head_restart.sh` with a partition flow restarted before its barrier finishes exact. | ~500 |
 | 3 | **Pieces stay on their worker**: a flag on the task-many frames so a `Partition`'s pieces are stored whatever their size. | 2,000 pieces of 10 KB: the head's memory doesn't grow with them. With `DISTA_STORE_BYTES` room for a quarter of the pieces, the rest spill, the result is exact and the spill files are gone when the run ends. A program that doesn't set the flag sends the bytes it sent before. | ~400 |
 | 4 | **bench/shuffle as a flow**: `deploy/shuffle_flow.mojo`, printing the same `ANSWER` and `TOP` lines; `bench/shuffle/README.md` updated. | `TAXI_MODE=both` passes on the local table: the flow's answer equals one process's and the hand-written version's. CI builds it. | ~300 |
 | 5 | **The runs on `sai`** and their write-up in `bench/shuffle/results/`, as `bench/embed` did: the flow, the hand-written dista version and Ray (`shuffle_ray.py`) on the same table, workers and CPU sets, `PARTS` 16 and 64, 3 passes each, time and peak memory (the sum of PSS over the job's processes). Then the flow again with `DISTA_STORE_BYTES` at a quarter of the pieces' bytes. | The bars below. | write-up |
+
+**PR 1, as built.** What differs from the plan above, and why:
+
+- `WithLike`'s member is `Elem`, not `X`: Mojo doesn't let a struct's
+  parameter stand for a trait's `comptime` member (`required member 'X' is
+  not specified`), and renaming `TaskWith`'s `X` would break callers that
+  pass it by keyword, so `TaskWith` sets `comptime Elem = Self.X`.
+- A loss from the `Partition` on (a partition task's, a piece's at the
+  barrier, a reducer's or a later `Map`'s) fails the flow, with the
+  operator and the input or partition, rather than reading the input
+  again: rerunning before the barrier is PR 2's, with the clear message
+  after it. Losses before the `Partition` read their input again, as
+  before.
+- `partition_of` takes an `Int` or a `StringSpan`, the type `fnv1a64`
+  takes.
+- More compile-time checks than listed: a `Partition` is followed by a
+  `Reduce`, its `parts` is at least 1, and a `Reduce`'s `Int` is checked in
+  `Reduce.submit_with` too, which is where the compiler reports it.
+- `OpLike` gained `IS_PARTITION`, `IS_REDUCE`, `PARTS`, `submit_many` and
+  `submit_with` (the last two with default bodies that raise), and the
+  executor's first chain ends at `FlowRun.L`, the operator before the
+  `Partition`; a flow without one has `L` its last operator and runs the
+  same code as before.
 
 **Bars for PR 5** (to confirm): every answer exact against one process;
 the flow's median pass within 15% of the hand-written version's and no
