@@ -6,7 +6,7 @@ sends the bytes it sent before, and the head passes the flag on to the
 worker in each frame that runs a `TaskMany`, again when it retries one on
 another worker. Then in local mode: 2,000 pieces of 10 KB made with the flag
 leave the head holding none of them, where without it the head holds all
-2,000 (the head's resident memory is printed for both, at 500 and 2,000
+2,000 (the head's resident memory is printed for both, at 496 and 2,000
 pieces, as evidence: it isn't asserted, since Mojo's stays at its peak and
 thresholds on it are flaky); a flow's `Partition` of 125 inputs into 16
 pieces each keeps its pieces on the workers and its result is exact; and
@@ -171,8 +171,9 @@ comptime Large = Flow[
 
 
 def _rss_of(pid: Int) -> Int:
-    """Process `pid`'s resident bytes: on Linux its peak (`VmHWM`), on macOS
-    now, which for Mojo stays near its peak; 0 if it can't be read."""
+    """Process `pid`'s resident bytes now, which for Mojo stay near their
+    peak; 0 if they can't be read. A forked head starts with the driver's
+    pages counted (on Linux), so the tests print its growth."""
     comptime if CompilationTarget.is_macos():
         # PROC_PIDTASKINFO (4): struct proc_taskinfo, whose second field is
         # pti_resident_size.
@@ -192,7 +193,7 @@ def _rss_of(pid: Int) -> Int:
             with open(String("/proc/", pid, "/status"), "r") as f:
                 text = f.read()
             for line in text.splitlines():
-                if line.startswith("VmHWM:"):
+                if line.startswith("VmRSS:"):
                     var fields = line.split()
                     return Int(fields[1]) * 1024
         except:
@@ -516,12 +517,14 @@ def _hold_pieces(tasks: Int, keep: Bool) raises -> Tuple[HeadStats, Int]:
     stats and resident memory then. A few are read back, by the driver and
     by a task, and then all released."""
     var rt = Runtime[MakePieces, PieceOf](workers=2)
+    _ = rt.stats()
+    var base = _rss_of(rt._pids[0])
     var refs = List[ObjectRef[String]]()
     for m in range(tasks):
         refs.extend(rt.remote_many[MakePieces](m, PARTS, keep_on_worker=keep))
     _ = rt.wait(refs, count=len(refs))
     var st = rt.stats()
-    var rss = _rss_of(rt._pids[0])
+    var rss = _rss_of(rt._pids[0]) - base
     for k in [0, 17, len(refs) - 1]:
         var m = k // PARTS
         var j = k % PARTS
@@ -562,7 +565,7 @@ def test_kept_pieces_stay_off_the_head() raises:
                     n,
                     " pieces, keep_on_worker=",
                     keep,
-                    ": head RSS ",
+                    ": head RSS grew ",
                     _mb(got[1]),
                     "; ",
                     st,
@@ -577,6 +580,7 @@ def test_a_partitions_pieces_stay_on_their_workers() raises:
     result is out, the head holds none of the other pieces' bytes, only
     their locations; the result is exact."""
     var rt = Runtime[SmallBatches, SplitRows, ReduceRows](workers=4)
+    _ = rt.stats()
     var base = _rss_of(rt._pids[0])
     var run = Small.start(rt, _inputs())
     var got = List[Seq[Row]](length=PARTS, fill=Seq[Row]())
