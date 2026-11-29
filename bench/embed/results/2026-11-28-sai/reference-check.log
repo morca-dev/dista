@@ -1,0 +1,2 @@
+check: passed, 400000 ids once each in 12500 files under build/embed/runs/ref, largest difference 0.0, smallest cosine 1.0 (tolerance 1e-05, model); 2423.41 s to embed the corpus, 2424.52 s in all
+exit 0
