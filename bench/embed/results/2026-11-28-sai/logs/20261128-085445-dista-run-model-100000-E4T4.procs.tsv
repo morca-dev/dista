@@ -1,0 +1,9 @@
+pid	ppid	name	role	cpu_s	peak_mb	first_mb	first_t	last_mb	last_t
+1173799	1173694	bench-embed	driver	0.9	13.1	13.1	0	9.8	333
+1173817	1173799	bench-embed	head	1.6	10.1	8.0	1	10.1	333
+1173834	1173799	bench-embed	worker in no group	3.3	9.0	8.5	1	9.0	333
+1173835	1173799	bench-embed	worker in no group	0.2	8.6	7.9	1	8.6	333
+1173836	1173799	bench-embed	worker in group embed	1250.2	180.8	179.1	1	180.8	333
+1173837	1173799	bench-embed	worker in group embed	1251.6	179.2	177.4	1	179.2	333
+1173838	1173799	bench-embed	worker in group embed	1253.0	180.7	177.4	1	180.7	333
+1173839	1173799	bench-embed	worker in group embed	1244.9	180.8	178.6	1	180.8	333

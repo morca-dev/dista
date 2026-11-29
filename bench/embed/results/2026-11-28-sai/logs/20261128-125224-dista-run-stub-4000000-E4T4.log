@@ -1,0 +1,23 @@
+$ /home/marius/dev/dista-embed-runs/build/bench-embed run --texts=4000000 --rows=512 --corpus=/home/marius/dev/dista-embed-runs/build/embed/runs/corpus-stub-4000000-512 --out=/home/marius/dev/dista-embed-runs/build/embed/runs/out-dista --workers=2 --embed-workers=4 --check=0 --stub=1
+corpus: 4000000 texts in 7813 files of 512 rows, 271.74 MB in /home/marius/dev/dista-embed-runs/build/embed/runs/corpus-stub-4000000-512 (already there, 0.14 s)
+corpus: text 0 is "nn: A fast tokenizer for Mojo for GPUs, supporting Linux and macOS. Topics: llm, gpu, data"
+embed: 4000000 texts, stub, K=2 workers + E=4 in group embed: 39.92 s, 100194.7 texts/s (the model's load included)
+  operator 0 (Read): submitted 7813, finished 125000, in flight 0, reruns 0
+  operator 1 (MapWith): submitted 125000, finished 125000, in flight 0, reruns 0
+  operator 2 (Map): submitted 125000, finished 125000, in flight 0, reruns 0
+  head, largest of 39 samples about a second apart: 42 live objects, 27 results kept, 0 located on workers, 13 tasks pending
+  peak RSS (getrusage, before the check): driver 63.3 MB, largest child 59.8 MB
+    head (pid 1225045): 59.8 MB
+    worker in no group (pid 1225062): 18.3 MB
+    worker in no group (pid 1225063): 18.2 MB
+    worker in group embed (pid 1225064): 15.6 MB
+    worker in group embed (pid 1225065): 15.3 MB
+    worker in group embed (pid 1225066): 15.0 MB
+    worker in group embed (pid 1225067): 15.4 MB
+    sum over the driver and its 7 processes: 220.8 MB
+  state loaded: pid 1225064, DISTA_GROUP=embed, in 0.0 s
+  state loaded: pid 1225065, DISTA_GROUP=embed, in 0.0 s
+  state loaded: pid 1225066, DISTA_GROUP=embed, in 0.0 s
+  state loaded: pid 1225067, DISTA_GROUP=embed, in 0.0 s
+$ /home/marius/dev/dista-embed-runs/build/bench-embed check --out=/home/marius/dev/dista-embed-runs/build/embed/runs/out-dista --corpus=/home/marius/dev/dista-embed-runs/build/embed/runs/corpus-stub-4000000-512 --texts=4000000 --rows=512 --stub=1
+check: passed, 4000000 ids once each in 125000 files under /home/marius/dev/dista-embed-runs/build/embed/runs/out-dista, largest difference 0.0, smallest cosine 1.0 (tolerance 1e-06, stub); 13.64 s to embed the corpus, 25.06 s in all

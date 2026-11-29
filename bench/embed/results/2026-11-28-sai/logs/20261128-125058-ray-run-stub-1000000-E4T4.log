@@ -1,0 +1,24 @@
+$ python /home/marius/dev/dista-embed-runs/bench/embed/embed_ray.py run --corpus=/home/marius/dev/dista-embed-runs/build/embed/runs/corpus-stub-1000000-512 --threads=4 --out=/home/marius/dev/dista-embed-runs/build/embed/runs/out-ray --embed-workers=4 --ray-tmp=/home/marius/dev/dista-embed-runs/rt --pin=0,1,8,9/2,3,10,11/4,5,12,13/6,7,14,15 --stub=1
+2026-11-28 12:51:03,209	WARNING authentication_token_setup.py:85 -- Token authentication is enabled for this Ray cluster. Set RAY_AUTH_MODE=disabled to opt out. For more information, see https://docs.ray.io/en/latest/ray-security/token-auth.html
+[2026-11-28 12:51:06,644 E 1218601 1218601] core_worker.cc:2297: Actor with class name: 'MapWorker(MapBatches(Embed))' and ID: '2f167325a0b867d7512966ce01000000' has constructor arguments in the object store and max_restarts > 0. If the arguments in the object store go out of scope or are lost, the actor restart will fail. See https://github.com/ray-project/ray/issues/53727 for more details.
+2026-11-28 12:51:06,653	WARNING __init__.py:28 -- Progress bars disabled. To enable, set `ray.data.DataContext.get_current().enable_progress_bars = True`.
+[33m(raylet)[0m WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+[33m(raylet)[0m I0000 00:00:1795899126.485318 1218783 chttp2_transport.cc:1182] ipv4:192.168.68.71:38557: Got goaway [2] err=UNAVAILABLE:GOAWAY received; Error code: 2; Debug Text: Cancelling all calls {created_time:"2026-11-28T12:52:06.485305837-08:00", http2_error:2, grpc_status:14}
+[33m(raylet)[0m I0000 00:00:1795899126.957201 1218785 chttp2_transport.cc:1182] ipv4:192.168.68.71:33115: Got goaway [2] err=UNAVAILABLE:GOAWAY received; Error code: 2; Debug Text: Cancelling all calls {created_time:"2026-11-28T12:52:06.957195468-08:00", http2_error:2, grpc_status:14}
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1795899127.347619 1218662 chttp2_transport.cc:1182] ipv4:192.168.68.71:44147: Got goaway [2] err=UNAVAILABLE:GOAWAY received; Error code: 2; Debug Text: Cancelling all calls {grpc_status:14, http2_error:2, created_time:"2026-11-28T12:52:07.347616431-08:00"}
+embed_ray: 1000000 texts of 1000000, stub, Ray Data with E=4 actors x T=4 threads, 18 CPUs: 61.03 s, 16384.6 texts/s (the model's load included; ray.init 2.99 s before it, not included)
+  batches: 31250, of which 31250 are corpus row groups and 0 are not (the corpus has 31250); 31250 distinct, so 0 embedded again
+  state loaded: pid 1219001, in 0.00 s, CPU set 1: 2,3,10,11
+  state loaded: pid 1219003, in 0.00 s, CPU set 3: 6,7,14,15
+  state loaded: pid 1219004, in 0.00 s, CPU set 0: 0,1,8,9
+  state loaded: pid 1219007, in 0.00 s, CPU set 2: 4,5,12,13
+  peak RSS (getrusage): driver 314.9 MB
+    embed actor (pid 1219001): 369.2 MB
+    embed actor (pid 1219003): 365.5 MB
+    embed actor (pid 1219004): 370.8 MB
+    embed actor (pid 1219007): 357.6 MB
+    (Ray's own processes and its read and write workers aren't counted here)
+  output: /home/marius/dev/dista-embed-runs/build/embed/runs/out-ray/vectors; check it with `./build/bench-embed check --out=/home/marius/dev/dista-embed-runs/build/embed/runs/out-ray --corpus=/home/marius/dev/dista-embed-runs/build/embed/runs/corpus-stub-1000000-512 --stub=1`
+$ /home/marius/dev/dista-embed-runs/build/bench-embed check --out=/home/marius/dev/dista-embed-runs/build/embed/runs/out-ray --corpus=/home/marius/dev/dista-embed-runs/build/embed/runs/corpus-stub-1000000-512 --texts=1000000 --rows=512 --stub=1
+check: passed, 1000000 ids once each in 400 files under /home/marius/dev/dista-embed-runs/build/embed/runs/out-ray, largest difference 0.0, smallest cosine 1.0 (tolerance 1e-06, stub); 3.37 s to embed the corpus, 6.77 s in all

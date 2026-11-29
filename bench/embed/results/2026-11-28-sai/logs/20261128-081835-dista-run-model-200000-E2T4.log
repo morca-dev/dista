@@ -1,0 +1,18 @@
+$ /home/marius/dev/dista-embed-runs/build/bench-embed run --texts=200000 --rows=512 --corpus=/home/marius/dev/dista-embed-runs/build/embed/runs/corpus-model-200000-512 --out=/home/marius/dev/dista-embed-runs/build/embed/runs/out-dista --workers=2 --embed-workers=2 --check=0
+corpus: 200000 texts in 391 files of 512 rows, 13.58 MB in /home/marius/dev/dista-embed-runs/build/embed/runs/corpus-model-200000-512 (already there, 0.01 s)
+corpus: text 0 is "nn: A fast tokenizer for Mojo for GPUs, supporting Linux and macOS. Topics: llm, gpu, data"
+embed: 200000 texts, build/embed/models/bge-small-en-v1.5, K=2 workers + E=2 in group embed: 929.09 s, 215.3 texts/s (the model's load included)
+  operator 0 (Read): submitted 391, finished 6250, in flight 0, reruns 0
+  operator 1 (MapWith): submitted 6250, finished 6250, in flight 0, reruns 0
+  operator 2 (Map): submitted 6250, finished 6250, in flight 0, reruns 0
+  head, largest of 391 samples about a second apart: 49 live objects, 33 results kept, 0 located on workers, 12 tasks pending
+  peak RSS (getrusage, before the check): driver 19.9 MB, largest child 292.7 MB
+    head (pid 1146766): 19.6 MB
+    worker in no group (pid 1146783): 17.7 MB
+    worker in no group (pid 1146784): 17.5 MB
+    worker in group embed (pid 1146785): 292.7 MB
+    worker in group embed (pid 1146786): 292.6 MB
+    sum over the driver and its 5 processes: 660.1 MB
+  state loaded: pid 1146785, DISTA_GROUP=embed, in 0.22 s
+  state loaded: pid 1146786, DISTA_GROUP=embed, in 0.22 s
+compare: passed, 200000 ids once each, largest difference from build/embed/runs/ref 0 (tolerance 1e-05)

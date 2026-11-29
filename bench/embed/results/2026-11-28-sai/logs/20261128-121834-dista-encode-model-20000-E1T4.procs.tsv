@@ -1,0 +1,2 @@
+pid	ppid	name	role	cpu_s	peak_mb	first_mb	first_t	last_mb	last_t
+1211588	1211482	bench-embed		896.1	188.5	4.4	0	78.9	240

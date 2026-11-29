@@ -2,8 +2,8 @@
 
 November 27, 2026 · a plan for step 5 of morca's
 [layers.md](https://github.com/morca-dev/morca/blob/main/docs/layers.md);
-PRs 1 and 2 are built (see "Running it", "PR 1 against the plan" and
-"Ray Data")
+PRs 1 to 3 are built (see "Running it", "PR 1 against the plan", "Ray
+Data" and "Results so far")
 
 The gate for `dista.flow` is an embedding job as a flow, beside the same job
 on Ray Data: read text in batches, embed each batch with a sentence
@@ -158,7 +158,7 @@ forks, which works with the stub only.
 |---|---|---|
 | 1 | **(done)** The corpus generator, `embed.mojo` as a flow, the single-process check, the stub encoder; an `embed` environment in `pixi.toml` with encoder.mojo, outside the default one; the answer on threads | `pixi run -e embed bench-embed` passes its check on the Mac and on `sai` |
 | 2 | **(done)** `embed_ray.py` and a `ray` environment (Ray Data, PyTorch for CPU, sentence-transformers), checked against the same reference | The Ray run passes the same check on both machines |
-| 3 | The runs: a script that samples memory, runs the sizes, kills a worker, and writes a results folder as `bench/cloud` does | The table above is filled in for both systems |
+| 3 | **(done)** The runs: a script that samples memory, runs the sizes, kills a worker, and writes a results folder as `bench/cloud` does | The table above is filled in for both systems |
 | 4 | The write-up: this file becomes the results, with what the gate passed, what it didn't and what is still unmeasured | Merged with the numbers |
 
 No environment of the benchmark is part of the default one or of CI's test jobs. The
@@ -405,6 +405,220 @@ of 3.9e-7 and a smallest cosine of 0.9999999999992. The flow, with one
 embed worker that isn't pinned, made 159 texts/s; Ray Data with one actor
 of 4 threads made 72.5. These two settings aren't comparable, since the
 flow's embed worker could use all 16 threads; PR 3 pins both.
+
+## Results so far (PR 3)
+
+The runs of November 28, 2026, in two folders: `results/2026-11-28-sai`
+(Linux, AMD Threadripper 1900X, 8 cores and 16 threads, 62 GiB) and
+`results/2026-11-28-bgent` (the Mac mini of "Threads": Apple M4, 4
+performance and 6 efficiency cores, 24 GiB). Each has `meta.txt` (the
+machine and the packages' versions), `runs.tsv` (one row per run: the
+system, E, T, the CPU sets, the texts a second, the CPU used, the peak
+memory, the kill, the check, the load average, the commit and the exact
+command) and `logs/<id>.log`, `.procs.tsv` (every process's CPU and memory)
+and `.series.tsv` (the memory sum once a second). PR 4 writes these up;
+this section gives the numbers and where each comes from. The full write-up
+is left for PR 4.
+
+### How the runs were made
+
+- **`bench/embed/run.py`** (in the `ray` environment) runs one system in one
+  configuration and samples every process of the job's tree once a second:
+  the sum of PSS (`/proc/<pid>/smaps_rollup`) on Linux, so Ray's shared
+  object store counts once, and the sum of RSS on macOS, which counts shared
+  pages once per process and so overstates Ray's more than dista's. CPU is
+  user + sys per process, the largest value sampled, summed (or `wait4`'s
+  for the tree, if larger). `bench/embed/runs.sh sai|mac RESULTS` is the
+  sequence of runs. `--kill-after=S` sends SIGKILL to the first embed
+  process to load the model, by its pid, S seconds after that load.
+- **The check.** A reference run is checked with `bench-embed check` (one
+  process embedding the whole corpus with encoder.mojo): on `sai` the 400,000
+  texts, largest difference 0.0 (`2026-11-28-sai/reference-check.log`); on
+  the Mac the 100,000, 0.0 (`2026-11-28-bgent/reference-check.log`). Every
+  other model run is compared with that reference by id: every id once,
+  every value within 1e-5. Texts don't depend on the corpus's size, so the
+  reference covers the smaller corpora. Every model run passed; dista's
+  largest difference was 0, Ray's 5.07e-7. The stub runs were checked with
+  `bench-embed check --stub=1` and passed with 0.0.
+- **Pinning on `sai`.** dista: each embed worker is pinned with
+  `sched_setaffinity` between `fork` and `exec` (`EMBED_PIN`, new in
+  `embed.mojo`), so the Mojo runtime sizes its pool to the set: 5 threads,
+  all on the set. Ray: each actor takes a free CPU set when it starts and
+  pins every thread of its process (`--pin`, new in `embed_ray.py`) before
+  PyTorch starts, with `torch.set_num_threads(T)` and `num_cpus=T`; a
+  restarted actor takes the set its dead one held. Its 53 threads were all
+  on the set. Everything else is unpinned on both sides: dista's driver,
+  head and K = 2 workers, and Ray's driver, raylet, GCS and the workers that
+  run the reads and writes. Ray's actors ran at nice 15 (as `top` showed);
+  nothing else ran on `sai`.
+- **The CPU sets.** `sai`'s CPU `c` and `c + 8` are one core's two threads,
+  and 0-3 and 4-7 are its two CCXs. E = 2, T = 4: `0-3` and `4-7`, four
+  whole cores each, eight in all, the other eight threads idle. E = 4,
+  T = 4: `0,1,8,9`, `2,3,10,11`, `4,5,12,13`, `6,7,14,15`, two cores and
+  their second threads each, all 16 threads.
+- **The Mac** can't limit dista's threads (see "Threads"): each embed
+  process runs on the 4 performance cores. Ray's actors had T = 4. The Mac
+  is shared with other sessions; the 1-minute load average before each run
+  is in `runs.tsv` (1.0 to 8.5, our own previous run included).
+- **Timing.** texts/s is what each program prints: dista's from the flow's
+  start to its last result, Ray's from `read_parquet` to the end of
+  `write_parquet`; both include the model's load (0.05 to 0.2 s for
+  encoder.mojo, 5 to 9 s for an actor on `sai`) and leave out starting the
+  cluster (`ray.init`, 3 s). The CPU columns are over the whole process's
+  wall time, starting included.
+
+### Speed on `sai`
+
+texts/s, best of three at 100,000 and single runs at 200,000 and 400,000;
+the three runs are in `runs.tsv`. "per CPU" divides by the E × T CPUs
+pinned; "per CPU-second" divides the texts by the CPU the whole job used.
+
+| E × T, CPU sets | System | 100,000 (three runs) | 200,000 | 400,000 | per CPU at 100,000 | CPU used (cores) | texts per CPU-second |
+|---|---|---|---|---|---|---|---|
+| 2 × 4, `0-3/4-7` | dista | **257.5** (200.1, 257.5, 256.3) | 215.3 | 254.0 | 32.2 | 6.7 | 38.4 |
+| | dista, `MODULAR_THREAD_BUSY_WAIT_US=0` | 253.8 (246.8, 249.6, 253.8) | | | 31.7 | 5.9 | 42.5 |
+| | Ray Data | **163.2** (155.8, 163.2, 162.5) | 166.4 | 164.4 | 20.4 | 8.0 | 20.2 |
+| 4 × 4, pairs of threads | dista | **300.9** (300.6, 300.8, 300.9) | 300.6 | 300.0 | 18.8 | 15.1 | 20.0 |
+| | dista, `MODULAR_THREAD_BUSY_WAIT_US=0` | 309.9 (309.4, 309.3, 309.9) | | | 19.4 | 14.6 | 21.2 |
+| | Ray Data | **143.1** (143.1, 143.1, 142.6) | 144.4 | 145.1 | 8.9 | 15.5 | 9.1 |
+
+- **The bar passed on `sai`**: the flow made 1.58 times Ray Data's texts a
+  second per pinned CPU at E = 2 and 2.10 times at E = 4, with the same
+  setting of everything but the kernels. Without the busy-wait setting the
+  dista rows are the like-for-like ones; the setting changed little here
+  (−1.4% at E = 2, +3.0% at E = 4).
+- **What each side really used.** Ray's actors used all their 8 CPUs at
+  E = 2 (4,856 of 4,958 CPU-seconds in the actors), dista's embed workers
+  6.7 of their 8 (2,599 of 2,606 CPU-seconds): PyTorch's threads spin
+  between batches and encoder.mojo's mostly don't. Ray's other processes,
+  the reads and writes among them, took 103 CPU-seconds more, dista's 6.
+  At E = 4 both used nearly all 16 threads.
+- **Hyperthreads hurt PyTorch.** Ray at E = 4 on all 16 threads was slower
+  than at E = 2 on 8 whole cores (143 against 163). The flow gained 17%.
+- **One slow dista run.** The first 100,000 run at E = 2 made 200.1 and the
+  200,000 run 215.3, against 254 to 258 for the other three runs of that
+  setting, with nothing else running and the same CPU sets; their CPU was
+  lower too (5.5 and 5.8 cores against 6.7). It isn't explained. The best
+  of three is reported, and both are in the table.
+
+### Speed on the Mac
+
+texts/s; best of three at 20,000 (the three in brackets) and single runs at
+100,000. dista's embed processes have 4 threads each on the performance
+cores whatever E is; Ray's have T = 4.
+
+| E | dista | dista, busy wait 0 | Ray Data | dista 100,000 | dista 100,000, busy wait 0 | Ray 100,000 | CPU used at 20,000, dista / busy wait 0 / Ray (cores) |
+|---|---|---|---|---|---|---|---|
+| 1 | **661.3** (658.5, 661.3, 659.6) | 770.2 (760.4, 770.2, 765.4) | **451.8** (439.6, 451.8, 449.1) | 665.4 | 760.5 | 480.3 | 2.8 / 2.1 / 2.0 |
+| 2 | **867.0** (867.0, 855.1, 845.6) | 880.2 (733.9, 880.2, 679.4) | **504.9** (504.9, 500.0, 437.7) | 786.6 | 1,009.1 | 505.8 | 4.7 / 3.6 / 3.0 |
+| 4 | **1,111.2** (1,073.3, 1,111.2, 942.1) | 1,305.6 (1,305.6, 1,300.8, 1,298.6) | **653.0** (598.6, 653.0, 574.6) | 1,067.1 | 1,222.8 | 710.3 | 7.8 / 6.2 / 5.3 |
+
+- At equal E the flow is 1.46 to 1.72 times faster, but uses more CPU,
+  since its threads can't be limited here: texts per CPU-second at
+  20,000 were 236, 183 and 141 for dista at E = 1, 2, 4, 373, 244 and 207
+  with busy wait 0, and 204, 149 and 106 for Ray. So per CPU-second dista
+  is ahead by 1.16 to 1.34 times with the default setting and 1.63 to 1.96
+  times with busy wait 0. The busy-wait rows at E = 2 vary from 679 to
+  1,009 texts/s; the Mac's other sessions were busy then (load 5 to 7).
+
+### The encoders alone
+
+One process, 20,000 texts, the load not included; single runs.
+
+| Machine, CPUs | encoder.mojo | encoder.mojo, busy wait 0 | PyTorch 2.14.1 |
+|---|---|---|---|
+| `sai`, `0-3` (T = 4) | 132.0 | 130.2 | 86.2 |
+| `sai`, `0,1,8,9` (T = 4) | 83.6 | 83.5 | 42.8 |
+| Mac (dista: 4 performance cores; PyTorch T = 4) | 626.4 | 775.8 | 502.3 |
+
+**The frameworks' share.** On `sai` the flow made 97.5% of E times its
+encoder alone at E = 2 (257.5 of 2 × 132.0) and 90.0% at E = 4 (300.9 of
+4 × 83.6); Ray Data 94.7% (163.2 of 2 × 86.2) and 83.6% (143.1 of 4 × 42.8).
+The single-process numbers had the other CPU sets idle, so part of the gap
+at E = 4 is the processes sharing caches and memory, not the framework. So
+most of the flow's lead is encoder.mojo's (1.53 times PyTorch on whole
+cores, 1.95 times on pairs of threads), and a little is the framework's.
+
+### Memory
+
+Peak of the sum over every process of the job, sampled once a second; PSS
+on `sai`, RSS on the Mac. "live objects" is the most the dista head held
+at once (`Runtime.stats`, about once a second).
+
+| `sai` | 100,000 | 200,000 | 400,000 | dista's live objects |
+|---|---|---|---|---|
+| dista, E = 2 | 399.2 to 400.5 MB | 403.5 | 409.2 | 49 at every size |
+| Ray Data, E = 2 | 2,455.8 to 2,456.7 MB | 2,476.8 | 2,513.8 | |
+| dista, E = 4 | 758.8 to 760.5 MB | 760.0 | 769.7 | 49 |
+| Ray Data, E = 4 | 3,400.9 to 3,417.2 MB | 3,457.8 | 3,519.4 | |
+
+On the Mac (RSS) the flow's sum was 350, 643 and 1,225 MB at E = 1, 2 and
+4 and Ray's 2.5, 3.6 and 5.5 GB, at both sizes.
+
+**The head grows.** Its PSS went from 8.6 to 13.6 MB over the 12,500
+batches of the 400,000 run at E = 2 (and 8.5 to 13.5 at E = 4), 0.4 KB a
+batch, while its live objects stayed at 49. That and the bench's own list
+of written files in the driver are what grows in the model runs.
+
+**The stub over a corpus larger than the budget.** The budget is 512 MB
+for the whole job. The stub runs on `sai` (E = 4, the same CPU sets) wrote
+up to 10,000,000 texts: 679 MB of corpus and 15.4 GB of vectors, 30 times
+the budget.
+
+| Texts (corpus) | dista peak | dista texts/s | Ray Data peak | Ray texts/s |
+|---|---|---|---|---|
+| 1,000,000 (68 MB) | 85.1 MB | 99,730 | 1,940.0 MB | 16,385 |
+| 4,000,000 (272 MB) | 148.5 MB | 100,195 | 2,232.7 MB | 17,018 |
+| 10,000,000 (679 MB) | 259.9 MB | 93,726 | 2,825.7 MB | 17,176 |
+
+The flow stayed under the budget at every size, but its peak isn't flat:
+it grew by about 19 MB per million texts. At 10,000,000 the workers stayed
+at 6 to 9 MB each, the driver reached 132.7 MB (mostly the bench's list of
+312,500 files written, which the check needs) and the head 85.2 MB, from
+12.4 (0.23 KB a batch, with 53 live objects at most). So the bound holds
+for dista's workers and not yet for its head; the head's growth is still
+unexplained, and at this rate the budget would be reached at roughly 23
+million texts. Ray Data was over the budget at every size and grew too: its
+driver reached 388 MB and the two workers that ran the reads and writes 612
+and 633 MB.
+
+### Recovery
+
+E = 2; one embed process killed with SIGKILL by pid part way, 60 s after
+the first model load on `sai` (40,000 texts) and 10 s on the Mac (20,000).
+Single runs, each beside a run without the kill.
+
+| | without the kill | with the kill | cost | what happened | check |
+|---|---|---|---|---|---|
+| dista, `sai` | 153.3 s | 246.8 s and 246.3 s | +93 s (+61%) | 2 tasks retried by the head (counted in the second run only), no input read again; the run went on with one embed worker | passed |
+| Ray Data, `sai` | 249.6 s | 255.8 s | +6.2 s (+2.5%) | Ray restarted the actor (a third load, on the dead one's CPU set); 14 batches embedded again | passed |
+| dista, Mac | 23.4 s | 27.4 s and 27.2 s | +3.8 to +4.0 s | 2 tasks retried by the head (counted in the second run only; the first ran before the count was recorded), no input read again | passed |
+| Ray Data, Mac | 40.2 s | 41.4 s | +1.3 s | the actor restarted; 9 batches embedded again | passed |
+
+The flow lost only the batches in flight (the head sent them again), but
+nothing starts a new embed worker in this bench, so the rest of the run had
+E = 1: that is most of its cost on `sai`. Ray Data restarts the actor in a
+new process, at the cost of a model load. A cluster that restarts a lost
+worker (a Kubernetes pod) would bring dista's cost down to its retries; that
+isn't measured here.
+
+### Groups
+
+Every dista run's states loaded only in workers with `DISTA_GROUP=embed`,
+one per embed worker (`groups` in `runs.tsv`, from the `state loaded`
+lines in each log); the head and the K workers never loaded the model. On
+Ray's side the model loaded only in `MapWorker(MapBatches(Embed))`
+processes. Passed on both machines.
+
+### The bars
+
+| Bar | Result | Evidence |
+|---|---|---|
+| Speed: per core at least Ray Data's | **Passed** on `sai` with the same CPU sets (1.58 and 2.10 times), and on the Mac per CPU-second (1.16 to 1.34 times, default setting) | `2026-11-28-sai/runs.tsv`, `2026-11-28-bgent/runs.tsv` |
+| Memory: peak under a fixed budget as the corpus grows | **Not met as stated.** Under the 512 MB budget at every size up to 30 times it, with the workers flat and the live objects flat, but the head (0.23 to 0.4 KB a batch) and the bench's driver grow with the corpus. Ray Data was over the budget and grew too | the stub rows and `logs/*stub*.procs.tsv` |
+| Recovery: a killed worker costs its batches, the output is exact | **Passed** for exactness and for the batches redone; the time cost on `sai` is large because the bench doesn't replace the worker | the `kill` and `no-kill` rows |
+| Groups | **Passed** | `groups` in `runs.tsv` |
+| Sharing | Not measured (step 4) | |
 
 ## Not in this plan
 

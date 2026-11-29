@@ -1,0 +1,4 @@
+$ taskset -c 0,1,8,9 /home/marius/dev/dista-embed-runs/build/bench-embed encode --texts=20000 --rows=512 --corpus=/home/marius/dev/dista-embed-runs/build/embed/runs/corpus-model-20000-512
+corpus: 20000 texts in 40 files of 512 rows, 1.36 MB in /home/marius/dev/dista-embed-runs/build/embed/runs/corpus-model-20000-512 (already there, 0.0 s)
+corpus: text 0 is "nn: A fast tokenizer for Mojo for GPUs, supporting Linux and macOS. Topics: llm, gpu, data"
+encode: 20000 texts in one process: 239.29 s, 83.6 texts/s
