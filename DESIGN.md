@@ -1264,9 +1264,10 @@ it.
 
 **PR 1, as built.** What differs from the plan above, and why:
 
-- `TaskWith`'s element type parameter is `X_`, and `TaskWith.X` names it
-  for `WithLike`: Mojo doesn't let a struct's parameter stand for a trait's
-  `comptime` member (`required member 'X' is not specified`).
+- `WithLike`'s member is `Elem`, not `X`: Mojo doesn't let a struct's
+  parameter stand for a trait's `comptime` member (`required member 'X' is
+  not specified`), and renaming `TaskWith`'s `X` would break callers that
+  pass it by keyword, so `TaskWith` sets `comptime Elem = Self.X`.
 - A loss from the `Partition` on (a partition task's, a piece's at the
   barrier, a reducer's or a later `Map`'s) fails the flow, with the
   operator and the input or partition, rather than reading the input

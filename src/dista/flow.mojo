@@ -265,7 +265,7 @@ struct Reduce[T: WithLike, budget: Int = 16](OpLike):
     results the next operator hasn't taken. Its task's value is the
     partition's index, an `Int`."""
 
-    comptime In = Self.T.X
+    comptime In = Self.T.Elem
     comptime Out = Self.T.R
     comptime IS_READ = False
     comptime IS_PARTITION = False

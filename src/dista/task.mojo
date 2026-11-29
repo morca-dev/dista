@@ -211,9 +211,9 @@ trait ManyLike(TaskLike):
 
 
 trait WithLike(TaskLike):
-    comptime X: Copyable & Deinitable
+    comptime Elem: Copyable & Deinitable
     """The type of the results it is given beside its value, `A`: it takes
-    them as a `Seq[X]`."""
+    them as a `Seq[Elem]`."""
 
 
 trait ActorLike(TaskLike):
@@ -358,9 +358,9 @@ def _all_read(name: StaticString, args: Span[UInt8, _], pos: Int) raises:
 
 struct TaskWith[
     A_: Movable & Deinitable,
-    X_: Copyable & Deinitable,
+    X: Copyable & Deinitable,
     R_: Movable & Deinitable,
-    f: def(A_, Seq[X_]) thin raises -> R_,
+    f: def(A_, Seq[X]) thin raises -> R_,
     group: StaticString = "",
 ](WithLike):
     """A task taking a value and other tasks' results, gathered in order:
@@ -369,7 +369,7 @@ struct TaskWith[
     """
 
     comptime A = Self.A_
-    comptime X = Self.X_
+    comptime Elem = Self.X
     comptime R = Self.R_
 
     @staticmethod
