@@ -206,8 +206,14 @@ trait Task3Like(Task2Like):
 
 
 trait ManyLike(TaskLike):
-    comptime Part: Movable
+    comptime Part: Movable & Deinitable
     """The type of each of its results."""
+
+
+trait WithLike(TaskLike):
+    comptime X: Copyable & Deinitable
+    """The type of the results it is given beside its value, `A`: it takes
+    them as a `Seq[X]`."""
 
 
 trait ActorLike(TaskLike):
@@ -352,17 +358,18 @@ def _all_read(name: StaticString, args: Span[UInt8, _], pos: Int) raises:
 
 struct TaskWith[
     A_: Movable & Deinitable,
-    X: Copyable & Deinitable,
+    X_: Copyable & Deinitable,
     R_: Movable & Deinitable,
-    f: def(A_, Seq[X]) thin raises -> R_,
+    f: def(A_, Seq[X_]) thin raises -> R_,
     group: StaticString = "",
-](TaskLike):
+](WithLike):
     """A task taking a value and other tasks' results, gathered in order:
     `f(a, xs)`, submitted as `rt.remote[T](a, refs)`. A shuffle's reducer is
     one: its partition number, and the map outputs holding that partition.
     """
 
     comptime A = Self.A_
+    comptime X = Self.X_
     comptime R = Self.R_
 
     @staticmethod

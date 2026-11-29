@@ -44,6 +44,29 @@ again: everything made from it is cancelled and released, and its stream
 starts over, up to `retries` times an input. An input is handed out only
 once its last attempt is through, so the results stay exact. `stats` counts
 what each operator has done. See DESIGN.md, "Flows".
+
+A `Partition` and the `Reduce` after it are a shuffle, such as a group-by:
+
+```mojo
+comptime Split = TaskMany[Seq[Groups], Groups, split]  # PARTS pieces
+comptime Merge = TaskWith[Int, Groups, Answer, merge]  # merge(j, pieces)
+comptime ByKey = Flow[Read[Scan], Partition[Split, PARTS], Reduce[Merge]]
+
+for a in ByKey.run(rt, files^):  # one Answer per partition, by partition
+    ...
+```
+
+The operators before the `Partition` run per input, as above. Once an
+input's batches are all through them, the `Partition`'s task runs on all of
+them, in the read's order, and returns `PARTS` pieces, piece `j` for
+partition `j` (`partition_of` gives a stable hash to split by); an input
+with no batches makes none. That is a barrier: once every input's pieces
+exist, reducer `j` runs on piece `j` of every input, in input order, and the
+operators after it on its result. `next` then hands out one partition at a
+time, `input` its index, and `run` returns the results by partition. An
+error from the `Partition` on fails the flow, a loss there included: only
+the operators before it read an input again. See DESIGN.md, "Keyed
+partitions in flows".
 """
 
 from std.reflection import reflect
@@ -53,7 +76,7 @@ from dista.client import Client, ObjectRef
 from dista.loss import is_loss
 from dista.runtime import Runtime
 from dista.stream import StreamLike, StreamRef
-from dista.task import StatefulLike, TaskLike
+from dista.task import ManyLike, StatefulLike, TaskLike, WithLike, fnv1a64
 
 
 trait OpLike:
@@ -66,8 +89,15 @@ trait OpLike:
     """What it makes: a `Read`'s items, or a `Map`'s results."""
     comptime IS_READ: Bool
     """Whether it's a `Read`, which only the first operator is."""
+    comptime IS_PARTITION: Bool
+    """Whether it's a `Partition`."""
+    comptime IS_REDUCE: Bool
+    """Whether it's a `Reduce`."""
+    comptime PARTS: Int
+    """A `Partition`'s pieces per input; 0 for any other operator."""
     comptime KIND: StaticString
-    """Its kind as an error names it: "Read", "Map" or "MapWith"."""
+    """Its kind as an error names it: "Read", "Map", "MapWith",
+    "Partition" or "Reduce"."""
     comptime BUDGET: Int
     """A `Map`'s budget, or a `Read`'s streams at once."""
     comptime WINDOW: Int
@@ -85,6 +115,22 @@ trait OpLike:
         """A `Map`: submits its task on object `input` and returns the
         result's ID."""
         ...
+
+    @staticmethod
+    def submit_many(mut c: Client, inputs: List[UInt64]) raises -> UInt64:
+        """A `Partition`: submits its task on objects `inputs`, gathered in
+        order, and returns its first piece's ID; piece `k`'s is that plus
+        `k`."""
+        raise Error("only a Partition takes an input's batches")
+
+    @staticmethod
+    def submit_with(
+        mut c: Client, j: Int, inputs: List[UInt64]
+    ) raises -> UInt64:
+        """A `Reduce`: submits its task on partition `j` and objects
+        `inputs`, that partition's pieces in input order, and returns the
+        result's ID."""
+        raise Error("only a Reduce takes a partition's pieces")
 
 
 struct Read[T: StreamLike, streams: Int = 4, window: Int = 16](OpLike):
@@ -104,6 +150,9 @@ struct Read[T: StreamLike, streams: Int = 4, window: Int = 16](OpLike):
     comptime In = Self.T.A
     comptime Out = Self.T.Item
     comptime IS_READ = True
+    comptime IS_PARTITION = False
+    comptime IS_REDUCE = False
+    comptime PARTS = 0
     comptime KIND = "Read"
     comptime BUDGET = Self.streams
     comptime WINDOW = Self.window
@@ -126,6 +175,9 @@ struct Map[T: TaskLike, budget: Int = 16](OpLike):
     comptime In = Self.T.A
     comptime Out = Self.T.R
     comptime IS_READ = False
+    comptime IS_PARTITION = False
+    comptime IS_REDUCE = False
+    comptime PARTS = 0
     comptime KIND = "Map"
     comptime BUDGET = Self.budget
     comptime WINDOW = 0
@@ -148,6 +200,9 @@ struct MapWith[T: StatefulLike, budget: Int = 16](OpLike):
     comptime In = Self.T.A
     comptime Out = Self.T.R
     comptime IS_READ = False
+    comptime IS_PARTITION = False
+    comptime IS_REDUCE = False
+    comptime PARTS = 0
     comptime KIND = "MapWith"
     comptime BUDGET = Self.budget
     comptime WINDOW = 0
@@ -162,14 +217,137 @@ struct MapWith[T: StatefulLike, budget: Int = 16](OpLike):
         return c.remote[Self.T](ObjectRef[Self.T.A](input)).id
 
 
+struct Partition[T: ManyLike, parts: Int, budget: Int = 4](OpLike):
+    """Splits each input by key: a `TaskMany` run once per input, on all of
+    that input's batches from the operator before it, in the read's order,
+    returning exactly `parts` pieces, piece `j` for partition `j`.
+
+    Its task takes a `Seq` of what the operator before it makes, so it can
+    merge an input's batches before splitting them (the combiner), and
+    an input makes `parts` pieces however many batches it had. An input
+    with no batches makes none. `budget` counts its tasks in flight and the
+    finished inputs waiting for one; the read opens no new stream while it
+    is full. A `Reduce` comes right after it. `partition_of` gives a stable
+    hash to split by."""
+
+    comptime In = Self.T.A
+    comptime Out = Self.T.Part
+    comptime IS_READ = False
+    comptime IS_PARTITION = True
+    comptime IS_REDUCE = False
+    comptime PARTS = Self.parts
+    comptime KIND = "Partition"
+    comptime BUDGET = Self.budget
+    comptime WINDOW = 0
+    comptime Task = Self.T
+
+    @staticmethod
+    def open(mut c: Client, arg: Self.In) raises -> UInt64:
+        raise Error("a Partition reads no input")
+
+    @staticmethod
+    def submit(mut c: Client, input: UInt64) raises -> UInt64:
+        raise Error("a Partition takes an input's batches, not one")
+
+    @staticmethod
+    def submit_many(mut c: Client, inputs: List[UInt64]) raises -> UInt64:
+        var refs = List[ObjectRef[NoneType]](capacity=len(inputs))
+        for id in inputs:
+            refs.append(ObjectRef[NoneType](id))
+        return c.remote_many[Self.T](refs, Self.parts)[0].id
+
+
+struct Reduce[T: WithLike, budget: Int = 16](OpLike):
+    """Takes the `Partition` before it: a `TaskWith` run once per partition
+    `j`, as `f(j, pieces)`, on piece `j` of every input, in input order, so
+    its sums come out the same on every run. Nothing runs until every
+    input's pieces exist. At most `budget` reducers are in flight, with
+    results the next operator hasn't taken. Its task's value is the
+    partition's index, an `Int`."""
+
+    comptime In = Self.T.X
+    comptime Out = Self.T.R
+    comptime IS_READ = False
+    comptime IS_PARTITION = False
+    comptime IS_REDUCE = True
+    comptime PARTS = 0
+    comptime KIND = "Reduce"
+    comptime BUDGET = Self.budget
+    comptime WINDOW = 0
+    comptime Task = Self.T
+
+    @staticmethod
+    def open(mut c: Client, arg: Self.In) raises -> UInt64:
+        raise Error("a Reduce reads no input")
+
+    @staticmethod
+    def submit(mut c: Client, input: UInt64) raises -> UInt64:
+        raise Error("a Reduce takes a partition's pieces, not one batch")
+
+    @staticmethod
+    def submit_with(
+        mut c: Client, j: Int, inputs: List[UInt64]
+    ) raises -> UInt64:
+        comptime assert (
+            reflect[Self.T.A].name() == reflect[Int].name()
+        ), "a Reduce's task takes the partition's index, an Int"
+        var refs = List[ObjectRef[NoneType]](capacity=len(inputs))
+        for id in inputs:
+            refs.append(ObjectRef[NoneType](id))
+        return c.remote[Self.T](rebind[Self.T.A](j), refs).id
+
+
+def partition_of(key: Int, parts: Int) -> Int:
+    """The partition of `key` among `parts`, at least 1: splitmix64 of its
+    bits, modulo `parts`. Unseeded, so the same in every process, on every
+    machine and across reruns, unlike `hash()`."""
+    var z = UInt64(key) + 0x9E3779B97F4A7C15
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EB
+    z = z ^ (z >> 31)
+    return Int(z % UInt64(parts))
+
+
+def partition_of(key: StringSpan, parts: Int) -> Int:
+    """The partition of `key` among `parts`, at least 1: the FNV-1a 64 hash
+    of its bytes, modulo `parts`. Unseeded and stable, as for an `Int`."""
+    return Int(fnv1a64(key) % UInt64(parts))
+
+
+def _partition_at[*Ops: OpLike]() -> Int:
+    """The position of the flow's `Partition`, or -1 without one."""
+    comptime for i in range(Ops.length):
+        comptime if Ops[i].IS_PARTITION:
+            return i
+    return -1
+
+
+def _parts_of[*Ops: OpLike]() -> Int:
+    """The flow's `Partition`'s `parts`, or 0 without one."""
+    comptime for i in range(Ops.length):
+        comptime if Ops[i].IS_PARTITION:
+            return Ops[i].PARTS
+    return 0
+
+
+def _partitions_in[*Ops: OpLike]() -> Int:
+    """How many `Partition`s the flow has."""
+    var n = 0
+    comptime for i in range(Ops.length):
+        comptime if Ops[i].IS_PARTITION:
+            n += 1
+    return n
+
+
 struct FlowResult[T: AnyType](Movable):
     """One finished input, from `FlowRun.next`."""
 
     var input: Int
-    """Its position in the inputs list."""
+    """Its position in the inputs list; in a flow with a `Partition`, the
+    partition's index."""
     var refs: List[ObjectRef[Self.T]]
-    """The refs of its results, in the read's order; the caller's to take or
-    release."""
+    """The refs of its results, in the read's order (one per partition
+    after a `Reduce`); the caller's to take or release."""
 
     def __init__(out self, input: Int, var refs: List[ObjectRef[Self.T]]):
         self.input = input
@@ -192,7 +370,9 @@ struct _Batch(ImplicitlyCopyable, Movable):
 
 struct Flow[*Ops: OpLike]:
     """A chain of operators: a `Read`, then `Map`s and `MapWith`s, each
-    taking what the one before it makes. See the module docstring."""
+    taking what the one before it makes, and at most one `Partition` with
+    a `Reduce` right after it, which more `Map`s may follow. See the module
+    docstring."""
 
     comptime Out = Self.Ops[Self.Ops.length - 1].Out
     """What the flow returns: the last operator's results."""
@@ -209,10 +389,52 @@ struct Flow[*Ops: OpLike]:
                 comptime assert not Self.Ops[
                     i
                 ].IS_READ, "only a flow's first operator is a Read"
-                comptime assert (
-                    reflect[Self.Ops[i].In].name()
-                    == reflect[Self.Ops[i - 1].Out].name()
-                ), "an operator's input must be the output of the one before it"
+                comptime if Self.Ops[i].IS_PARTITION:
+                    comptime assert (
+                        i + 1 < Self.Ops.length
+                    ), "a Partition is followed by a Reduce"
+                    comptime assert (
+                        Self.Ops[i].PARTS >= 1
+                    ), "a Partition's parts must be at least 1"
+                    comptime assert reflect[Self.Ops[i].In].name() == String(
+                        "dista.seq.Seq[",
+                        reflect[Self.Ops[i - 1].Out].name(),
+                        "]",
+                    ), (
+                        "a Partition's task must take a Seq of what the"
+                        " operator before it makes"
+                    )
+                elif Self.Ops[i].IS_REDUCE:
+                    comptime assert Self.Ops[
+                        i - 1
+                    ].IS_PARTITION, "a Reduce comes right after a Partition"
+                    comptime assert (
+                        reflect[Self.Ops[i].Task.A].name()
+                        == reflect[Int].name()
+                    ), "a Reduce's task takes the partition's index, an Int"
+                    comptime assert (
+                        reflect[Self.Ops[i].In].name()
+                        == reflect[Self.Ops[i - 1].Out].name()
+                    ), (
+                        "a Reduce's task must take the pieces its Partition"
+                        " makes"
+                    )
+                else:
+                    comptime assert (
+                        reflect[Self.Ops[i].In].name()
+                        == reflect[Self.Ops[i - 1].Out].name()
+                    ), (
+                        "an operator's input must be the output of the one"
+                        " before it"
+                    )
+            comptime if i + 1 < Self.Ops.length:
+                comptime if Self.Ops[i].IS_PARTITION:
+                    comptime assert Self.Ops[
+                        i + 1
+                    ].IS_REDUCE, "a Partition is followed by a Reduce"
+        comptime assert (
+            _partitions_in[*Self.Ops]() <= 1
+        ), "a flow has at most one Partition"
 
     @staticmethod
     def start[
@@ -232,10 +454,27 @@ struct Flow[*Ops: OpLike]:
         comptime for i in range(Self.Ops.length):
             comptime T = Self.Ops[i].Task
             rt._check_registered[T]()
-            if i > 0 and (
-                T.is_stream() or T.is_many() or T.is_actor() or T.arity() != 1
-            ):
-                raise Error(T.name(), ": a Map takes a Task of one argument")
+            comptime if Self.Ops[i].IS_PARTITION:
+                if not T.is_many() or T.is_stream() or T.is_actor():
+                    raise Error(T.name(), ": a Partition takes a TaskMany")
+            elif Self.Ops[i].IS_REDUCE:
+                if (
+                    reflect[T].base_name() != "TaskWith"
+                    or T.is_stream()
+                    or T.is_many()
+                    or T.is_actor()
+                ):
+                    raise Error(T.name(), ": a Reduce takes a TaskWith")
+            else:
+                if i > 0 and (
+                    T.is_stream()
+                    or T.is_many()
+                    or T.is_actor()
+                    or T.arity() != 1
+                ):
+                    raise Error(
+                        T.name(), ": a Map takes a Task of one argument"
+                    )
             comptime if Self.Ops[i].KIND == "Map" and conforms_to(
                 T, StatefulLike
             ):
@@ -251,10 +490,12 @@ struct Flow[*Ops: OpLike]:
         mut rt: Runtime[*Ts], var inputs: List[Self.Ops[0].In], retries: Int = 3
     ) raises -> List[Self.Out]:
         """Runs the flow on `inputs` to the end and returns every result as
-        a value: by input, then in the read's order. Each input's results
-        are taken as it is handed out, so a worker lost later can't lose
-        them."""
+        a value: by input, then in the read's order, or with a `Partition`
+        by partition. Each input's results are taken as it is handed out, so
+        a worker lost later can't lose them."""
         var n = len(inputs)
+        comptime if _partition_at[*Self.Ops]() >= 0:
+            n = _parts_of[*Self.Ops]()
         var run = Self.start(rt, inputs^, retries)
         var by_input = List[List[Self.Out]](capacity=n)
         for _ in range(n):
@@ -345,6 +586,14 @@ struct FlowRun[*Ops: OpLike](Movable):
 
     comptime N = Self.Ops.length
     comptime Out = Self.Ops[Self.Ops.length - 1].Out
+    comptime P = _partition_at[*Self.Ops]()
+    """The `Partition`'s position, or -1: with one, the operators before it
+    run per input, and from the `Reduce` after it on per partition."""
+    comptime L = Self.P - 1 if Self.P >= 0 else Self.N - 1
+    """The last operator run per input, whose results are held per input:
+    the flow's last, or the one before the `Partition`."""
+    comptime PARTS = _parts_of[*Self.Ops]()
+    """The `Partition`'s pieces per input; 0 without one."""
 
     var _inputs: List[Self.Ops[0].In]
     var _opened: Int
@@ -364,7 +613,24 @@ struct FlowRun[*Ops: OpLike](Movable):
     var _ready: List[List[_Batch]]
     """Per operator, its results the next one hasn't taken."""
     var _results: List[List[UInt64]]
-    """Per input, its results from the last operator, by item."""
+    """Per input, its results from the last operator run per input
+    (`L`), by item."""
+    var _waiting: List[Int]
+    """With a `Partition`: inputs whose batches are all through, waiting
+    for its task, in the order they finished."""
+    var _pieces: List[UInt64]
+    """Per input, its first piece's ID once its partition task has
+    finished (piece `k`'s is that plus `k`); 0 before then, or for an input
+    with no batches."""
+    var _partitioned: Int
+    """Inputs whose pieces exist, or that had no batches to make any."""
+    var _barrier: Bool
+    """Whether every input's pieces exist and were checked: the reducers
+    may start."""
+    var _next_part: Int
+    """The next partition to submit a reducer for."""
+    var _part_results: List[List[UInt64]]
+    """Per partition, its result from the last operator."""
     var _items: List[Int]
     """Per input, how many items its stream put; -1 until it has ended."""
     var _through: List[Int]
@@ -409,6 +675,14 @@ struct FlowRun[*Ops: OpLike](Movable):
         self._results = List[List[UInt64]](capacity=n)
         for _ in range(n):
             self._results.append(List[UInt64]())
+        self._waiting = List[Int]()
+        self._pieces = List[UInt64](length=n, fill=0)
+        self._partitioned = 0
+        self._barrier = False
+        self._next_part = 0
+        self._part_results = List[List[UInt64]](capacity=Self.PARTS)
+        for _ in range(Self.PARTS):
+            self._part_results.append(List[UInt64]())
         self._items = List[Int](length=n, fill=-1)
         self._through = List[Int](length=n, fill=0)
         self._finished = List[Int]()
@@ -441,7 +715,7 @@ struct FlowRun[*Ops: OpLike](Movable):
         try:
             while True:
                 while self._handed == len(self._finished):
-                    if self._handed == len(self._inputs):
+                    if self._handed == self._outputs():
                         self._settle_abandoned(c)
                         return None
                     self._advance(c)
@@ -449,7 +723,7 @@ struct FlowRun[*Ops: OpLike](Movable):
                 # A result held for the input may have been lost since it
                 # came: the input is read again rather than handed out.
                 var lost = String()
-                for id in self._results[input]:
+                for id in self._out_ids(input):
                     var err = c.error_of(id)
                     if err:
                         lost = err.value()
@@ -457,6 +731,16 @@ struct FlowRun[*Ops: OpLike](Movable):
                 if lost == "":
                     break
                 _ = self._finished.pop(self._handed)
+                comptime if Self.P >= 0:
+                    # Rebuilding a partition's result is for later (DESIGN.md,
+                    # "Keyed partitions in flows", Failures).
+                    raise Error(
+                        Self._describe(Self.N - 1),
+                        " failed on partition ",
+                        input,
+                        ": ",
+                        lost,
+                    )
                 if not is_loss(lost):
                     raise Error(
                         Self._describe(Self.N - 1),
@@ -470,8 +754,11 @@ struct FlowRun[*Ops: OpLike](Movable):
             self._fail(c, String(e))
             raise e^
         self._handed += 1
-        var ids = self._results[input].copy()
-        self._results[input].clear()
+        var ids = self._out_ids(input)
+        comptime if Self.P >= 0:
+            self._part_results[input].clear()
+        else:
+            self._results[input].clear()
         var refs = List[ObjectRef[Self.Out]](capacity=len(ids))
         for id in ids:
             refs.append(ObjectRef[Self.Out](id))
@@ -496,6 +783,35 @@ struct FlowRun[*Ops: OpLike](Movable):
         return FlowStats(ops^, self._handed)
 
     # ── the executor ─────────────────────────────────────────────────────
+
+    def _outputs(self) -> Int:
+        """How many outputs `next` hands out: one per input, or with a
+        `Partition` one per partition."""
+        comptime if Self.P >= 0:
+            return Self.PARTS
+        return len(self._inputs)
+
+    def _out_ids(self, at: Int) -> List[UInt64]:
+        """The results held for output `at`, an input or a partition."""
+        comptime if Self.P >= 0:
+            return self._part_results[at].copy()
+        return self._results[at].copy()
+
+    @staticmethod
+    def _submit_many(mut c: Client, inputs: List[UInt64]) raises -> UInt64:
+        comptime for i in range(Self.N):
+            comptime if Self.Ops[i].IS_PARTITION:
+                return Self.Ops[i].submit_many(c, inputs)
+        raise Error("a flow without a Partition")
+
+    @staticmethod
+    def _submit_with(
+        mut c: Client, j: Int, inputs: List[UInt64]
+    ) raises -> UInt64:
+        comptime for i in range(Self.N):
+            comptime if Self.Ops[i].IS_REDUCE:
+                return Self.Ops[i].submit_with(c, j, inputs)
+        raise Error("a flow without a Reduce")
 
     @staticmethod
     def _submit(mut c: Client, op: Int, input: UInt64) raises -> UInt64:
@@ -571,27 +887,122 @@ struct FlowRun[*Ops: OpLike](Movable):
 
     def _room(self, op: Int) -> Int:
         """How many more batches operator `op` may be given."""
-        if op >= Self.N:
-            return Int.MAX  # the flow's results: held per input
+        if op >= Self.N or op == Self.P:
+            # The flow's results, or those before the `Partition`: held per
+            # input.
+            return Int.MAX
         var held = len(self._running[op])
         if op < Self.N - 1:
             held += len(self._ready[op])
         return Self._budget(op) - held
 
     def _finish_one(mut self, input: Int):
-        """A batch of `input` is through the last operator, or the input's
-        stream has ended: hands the input out if both are done."""
+        """A batch of `input` is through the last operator run per input,
+        or the input's stream has ended: hands the input out if both are
+        done, or with a `Partition` queues it for its task."""
         if (
             self._items[input] >= 0
             and self._through[input] == self._items[input]
         ):
-            self._finished.append(input)
+            comptime if Self.P >= 0:
+                self._waiting.append(input)
+            else:
+                self._finished.append(input)
 
     def _record(mut self, b: _Batch):
-        """`b` is a result of the last operator."""
+        """`b` is a result of the last operator run per input."""
         self._results[b.input][b.item] = b.id
         self._through[b.input] += 1
         self._finish_one(b.input)
+
+    def _record_part(mut self, b: _Batch):
+        """`b` is partition `b.input`'s result from the last operator."""
+        self._part_results[b.input].append(b.id)
+        self._finished.append(b.input)
+
+    def _partition_room(self) -> Bool:
+        """Whether the `Partition` has room for another input, its tasks in
+        flight and the inputs waiting for one counted; True without one."""
+        comptime if Self.P >= 0:
+            return len(self._running[Self.P]) + len(
+                self._waiting
+            ) < Self._budget(Self.P)
+        return True
+
+    def _partition(mut self, mut c: Client) raises:
+        """Submits the `Partition`'s task on each input waiting for one,
+        while it has room: on the input's batches in the read's order, which
+        are released at once. Then, once every input's pieces exist, checks
+        them all, the barrier the reducers wait for."""
+        comptime if Self.P < 0:
+            return
+        while len(self._waiting) > 0 and len(
+            self._running[Self.P]
+        ) < Self._budget(Self.P):
+            var input = self._waiting.pop(0)
+            var ids = self._results[input].copy()
+            self._results[input].clear()
+            if len(ids) == 0:
+                self._partitioned += 1  # no batches, no pieces
+                continue
+            var first = Self._submit_many(c, ids)
+            for id in ids:
+                c.release(ObjectRef[NoneType](id))
+            self._running[Self.P].append(_Batch(input, 0, first))
+            self._submitted[Self.P] += 1
+        if self._barrier or self._partitioned < len(self._inputs):
+            return
+        # The worker answers a task's pieces last first, so with its first
+        # here every one of them is: their errors are known without fetching.
+        for i in range(len(self._inputs)):
+            if self._pieces[i] == 0:
+                continue
+            for k in range(Self.PARTS):
+                var err = c.error_of(self._pieces[i] + UInt64(k))
+                if err:
+                    raise Error(
+                        Self._describe(Self.P),
+                        " failed on input ",
+                        i,
+                        ": ",
+                        err.value(),
+                    )
+        self._barrier = True
+
+    def _reduce(mut self, mut c: Client) raises:
+        """After the barrier: submits the reducers while the `Reduce` has
+        room, partition by partition, each on that partition's piece of
+        every input in input order, and releases those pieces."""
+        comptime if Self.P < 0:
+            return
+        if not self._barrier:
+            return
+        while self._next_part < Self.PARTS and self._room(Self.P + 1) > 0:
+            var j = self._next_part
+            self._next_part += 1
+            var ids = List[UInt64]()
+            for i in range(len(self._inputs)):
+                if self._pieces[i] != 0:
+                    ids.append(self._pieces[i] + UInt64(j))
+            var id = Self._submit_with(c, j, ids)
+            for p in ids:
+                c.release(ObjectRef[NoneType](p))
+            self._running[Self.P + 1].append(_Batch(j, 0, id))
+            self._submitted[Self.P + 1] += 1
+
+    def _can_move(self) -> Bool:
+        """With a `Partition`, whether something can be submitted without
+        waiting: an input waiting for a partition task it has room for, the
+        barrier to pass, or a reducer the `Reduce` has room for."""
+        comptime if Self.P < 0:
+            return False
+        if len(self._waiting) > 0 and len(self._running[Self.P]) < Self._budget(
+            Self.P
+        ):
+            return True
+        if not self._barrier:
+            return self._partitioned == len(self._inputs)
+        return self._next_part < Self.PARTS and self._room(Self.P + 1) > 0
 
     def _open(mut self, mut c: Client, input: Int) raises:
         """Starts a stream reading `input`."""
@@ -607,16 +1018,25 @@ struct FlowRun[*Ops: OpLike](Movable):
         flight to finish. A loss reads its input again."""
         self._sweep(c)
         var op = Self.N - 1
-        while op >= 2:
-            while self._room(op) > 0 and len(self._ready[op - 1]) > 0:
-                var b = self._ready[op - 1].pop(0)
-                var id = Self._submit(c, op, b.id)
-                c.release(ObjectRef[NoneType](b.id))
-                self._running[op].append(_Batch(b.input, b.item, id))
-                self._submitted[op] += 1
+        while op >= 1:
+            if Self.P >= 0 and op == Self.P + 1:
+                self._reduce(c)
+            elif op == Self.P:
+                self._partition(c)
+            elif op >= 2:
+                while self._room(op) > 0 and len(self._ready[op - 1]) > 0:
+                    var b = self._ready[op - 1].pop(0)
+                    var id = Self._submit(c, op, b.id)
+                    c.release(ObjectRef[NoneType](b.id))
+                    self._running[op].append(_Batch(b.input, b.item, id))
+                    self._submitted[op] += 1
             op -= 1
         self._read(c)
-        var to_open = len(self._again) > 0 or self._opened < len(self._inputs)
+        # A full `Partition` stops the read opening streams: what it holds
+        # stays within its budget of inputs besides those being read.
+        var to_open = self._partition_room() and (
+            len(self._again) > 0 or self._opened < len(self._inputs)
+        )
         # The read's group's slots change as workers join and leave: they
         # are asked for again before a stream opens, and while the cap is
         # below the read's streams, every 100 ms, in case it may rise or
@@ -629,15 +1049,17 @@ struct FlowRun[*Ops: OpLike](Movable):
             )
         ):
             self._set_cap(c)
-        while len(self._streams) < self._cap and (
-            len(self._again) > 0 or self._opened < len(self._inputs)
+        while (
+            len(self._streams) < self._cap
+            and self._partition_room()
+            and (len(self._again) > 0 or self._opened < len(self._inputs))
         ):
             if len(self._again) > 0:
                 self._open(c, self._again.pop(0))
             else:
                 self._opened += 1
                 self._open(c, self._opened - 1)
-        if self._handed < len(self._finished):
+        if self._handed < len(self._finished) or self._can_move():
             return
         var ids = List[UInt64]()
         for k in range(1, Self.N):
@@ -674,6 +1096,18 @@ struct FlowRun[*Ops: OpLike](Movable):
                     var err = c.error_of(b.id)
                     if not err:
                         continue
+                    # From the `Partition` on, a loss fails the flow too:
+                    # rerunning there is for later (DESIGN.md, "Keyed
+                    # partitions in flows", Failures).
+                    if Self.P >= 0 and k >= Self.P:
+                        raise Error(
+                            Self._describe(k),
+                            " failed on input " if k
+                            == Self.P else " failed on partition ",
+                            b.input,
+                            ": ",
+                            err.value(),
+                        )
                     if not is_loss(err.value()):
                         raise Error(
                             Self._describe(k),
@@ -696,8 +1130,13 @@ struct FlowRun[*Ops: OpLike](Movable):
                     still.append(b)
                     continue
                 self._done[k] += 1
-                if k == Self.N - 1:
+                if k == Self.P:
+                    self._pieces[b.input] = b.id
+                    self._partitioned += 1
+                elif k == Self.L:
                     self._record(b)
+                elif k == Self.N - 1:
+                    self._record_part(b)
                 else:
                     self._ready[k].append(b)
             self._running[k] = still^
@@ -741,7 +1180,7 @@ struct FlowRun[*Ops: OpLike](Movable):
                 # The slot holds the item until the last operator's result.
                 self._results[input].append(0)
                 var b = _Batch(input, item, id)
-                comptime if Self.N == 1:
+                comptime if Self.L == 0:
                     self._record(b)
                 else:
                     var t = Self._submit(c, 1, id)
@@ -785,7 +1224,9 @@ struct FlowRun[*Ops: OpLike](Movable):
             if not s._ended:  # a stream whose end failed has nothing left
                 c.cancel(s)
                 self._dropped.append(s^)
-        for j in range(1, Self.N):
+        # Only the operators run per input: a loss from the `Partition` on
+        # fails the flow.
+        for j in range(1, Self.L + 1):
             var still = List[_Batch]()
             for b in self._running[j]:
                 if b.input != input:
@@ -805,6 +1246,11 @@ struct FlowRun[*Ops: OpLike](Movable):
             if id != 0:
                 c.release(ObjectRef[NoneType](id))
         self._results[input].clear()
+        var waiting = List[Int]()
+        for w in self._waiting:
+            if w != input:
+                waiting.append(w)
+        self._waiting = waiting^
         self._items[input] = -1
         self._through[input] = 0
         self._again.append(input)
@@ -903,6 +1349,30 @@ struct FlowRun[*Ops: OpLike](Movable):
                 c.release(ObjectRef[NoneType](id))
             except:
                 pass
+        # A partition task's other pieces, in flight or made, and the
+        # results of partitions not yet handed out.
+        comptime if Self.P >= 0:
+            var firsts = self._pieces.copy()
+            for b in self._running[Self.P]:
+                firsts.append(b.id)
+            for first in firsts:
+                if first == 0:
+                    continue
+                for k in range(Self.PARTS):
+                    try:
+                        c.release(ObjectRef[NoneType](first + UInt64(k)))
+                    except:
+                        pass
+            for j in range(len(self._part_results)):
+                for id in self._part_results[j]:
+                    try:
+                        c.release(ObjectRef[NoneType](id))
+                    except:
+                        pass
+                self._part_results[j].clear()
+            for i in range(len(self._pieces)):
+                self._pieces[i] = 0
+            self._waiting.clear()
         for k in range(Self.N):
             for b in self._ready[k]:
                 try:
