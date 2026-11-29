@@ -1360,12 +1360,15 @@ it.
   `FlowStats.partition_bytes` still counts every piece, and the worker still
   answers a `TaskMany`'s pieces last first, so the first piece settled
   still means all are.
-- **Measured** (`tests/test_partition_keep.mojo`, local mode, 2 workers):
-  2,000 pieces of 10 KB made and held, the head's resident memory 26.6 MB
-  without the flag and 4.6 MB with it; 500 pieces, 9.7 MB and 4.4 MB. The
-  head's stats say the same exactly: without the flag it holds 2,000 small
-  results, with it none and 2,000 locations. The test checks the counts;
-  the memory is printed, since a threshold on it would be flaky.
+- **Measured** (`tests/test_partition_keep.mojo`, local mode, 2 workers),
+  the head's resident memory grown from its start once every piece is made
+  and none released: 496 pieces of 10 KB, 6.5 MB without the flag and
+  0.9 MB with it; 2,000 pieces, 24.1 MB and 1.9 MB (macOS); on `sai`
+  (Linux), 8.6 and 0.6 MB, then 20.9 and 0.8 MB. What is left with the flag
+  is a location and a span per piece. The head's stats say it exactly:
+  without the flag it holds 2,000 small results, with it none and 2,000
+  locations. The test checks the counts; the memory is printed, since a
+  threshold on it would be flaky.
 - **A cost for PR 5 to measure**: a kept piece is a file written per piece,
   and a reducer on another host fetches each of its pieces from the worker
   that made it, where a small one used to come inline in its task-inputs
