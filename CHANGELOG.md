@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `ManyLike.Part` is `Movable & Deinitable`.
+- A flow whose read feeds its `Partition` opens a stream on every slot of the read's group, rather than leaving one free.
 
 ## [0.7.0] - 2026-11-27
 
