@@ -186,6 +186,8 @@ from dista.frame import (
     ROLE_OBSERVER,
     ROLE_WORKER,
     decode_addr,
+    many_word,
+    parse_many,
     Frame,
 )
 from dista.socket import (
@@ -295,6 +297,9 @@ struct _Task(Copyable, Movable):
     var window: Int
     """A `TaskStream` submitted on other results: its window; -1 for any
     other task."""
+    var keep: Bool
+    """A waiting `TaskMany` whose results stay on their worker whatever their
+    size (`KEEP_ON_WORKER`), sent on in its result count."""
 
     def __init__(
         out self,
@@ -307,6 +312,7 @@ struct _Task(Copyable, Movable):
         var node: String = String(),
         many: Int = 0,
         window: Int = -1,
+        keep: Bool = False,
     ):
         self.object_id = object_id
         self.task_id = task_id
@@ -317,6 +323,7 @@ struct _Task(Copyable, Movable):
         self.node = node^
         self.many = many
         self.window = window
+        self.keep = keep
 
     def is_stream(self) -> Bool:
         """Whether it runs a `TaskStream`: a task-stream, or task-inputs
@@ -1659,12 +1666,15 @@ struct Head(Movable):
                 var gather = (flags & GATHER) != 0
                 var pos = 1
                 var many = 0
+                var keep = False
                 if flags & MANY:
                     if len(f.payload) < 17:
                         raise Error("truncated task-after")
-                    many = Int(get_scalar[DType.uint64](f.payload, pos))
-                    if many < 1 or many > 1 << 20:
-                        raise Error("task-after with a bad result count ", many)
+                    var word = get_scalar[DType.uint64](f.payload, pos)
+                    try:
+                        many, keep = parse_many(word)
+                    except e:
+                        raise Error("task-after with a ", e)
                     var last = f.object_id + UInt64(many - 1)
                     if owner_of(last) != owner_of(f.object_id):
                         raise Error("task-many results run past their IDs")
@@ -1735,6 +1745,7 @@ struct Head(Movable):
                     gather=gather,
                     many=many,
                     window=window,
+                    keep=keep,
                 )
             elif f.kind == KIND_TASK_MANY:
                 self._task_many(f^)
@@ -2017,9 +2028,13 @@ struct Head(Movable):
         if len(f.payload) < 8:
             raise Error("truncated task-many")
         var pos = 0
-        var n = Int(get_scalar[DType.uint64](f.payload, pos))
-        if n < 1 or n > 1 << 20:
-            raise Error("task-many with a bad result count ", n)
+        # Its top bit, `KEEP_ON_WORKER`, is the worker's: the payload goes on
+        # as it came.
+        var n: Int
+        try:
+            n = parse_many(get_scalar[DType.uint64](f.payload, pos))[0]
+        except e:
+            raise Error("task-many with a ", e)
         var first = f.object_id
         if owner_of(first + UInt64(n - 1)) != owner_of(first):
             raise Error("task-many results run past their driver's IDs")
@@ -3428,7 +3443,7 @@ struct Head(Movable):
                 # A `TaskMany` runs on its number of results, then the input.
                 var args = List[UInt8]()
                 if t.many > 0:
-                    put_scalar[DType.uint64](args, UInt64(t.many))
+                    put_scalar[DType.uint64](args, many_word(t.many, t.keep))
                 if t.window >= 0:
                     # A `TaskStream` runs on its window, then the input.
                     put_scalar[DType.uint64](args, UInt64(t.window))
@@ -3467,7 +3482,7 @@ struct Head(Movable):
             flags |= STREAM
         var spec: List[UInt8] = [flags]
         if t.many > 0:
-            put_scalar[DType.uint64](spec, UInt64(t.many))
+            put_scalar[DType.uint64](spec, many_word(t.many, t.keep))
         if t.window >= 0:
             put_scalar[DType.uint64](spec, UInt64(t.window))
         put_scalar[DType.uint64](spec, UInt64(len(t.deps)))

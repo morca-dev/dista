@@ -458,36 +458,53 @@ struct Runtime[*Ts: TaskLike](Movable):
 
     def remote_many[
         T: ManyLike
-    ](mut self, arg: T.A, n: Int) raises -> List[ObjectRef[T.Part]]:
+    ](
+        mut self, arg: T.A, n: Int, *, keep_on_worker: Bool = False
+    ) raises -> List[ObjectRef[T.Part]]:
         """Submits task `T`, a `TaskMany`, on `arg`, for `n` results: each is
         an object of its own, stored, fetched and freed on its own.
 
         A shuffle's map task takes this shape: one partition per reducer.
+        A result of 64 KiB or less goes to the head and this driver, as any
+        task's does; with `keep_on_worker` every result stays on the worker
+        that made it, in its store, which spills: for many small pieces.
         """
         Self._check_registered[T]()
-        return self._c.remote_many[T](arg, n)
+        return self._c.remote_many[T](arg, n, keep_on_worker=keep_on_worker)
 
     def remote_many[
         T: ManyLike
-    ](mut self, arg: ObjectRef[T.A], n: Int) raises -> List[ObjectRef[T.Part]]:
+    ](
+        mut self,
+        arg: ObjectRef[T.A],
+        n: Int,
+        *,
+        keep_on_worker: Bool = False,
+    ) raises -> List[ObjectRef[T.Part]]:
         """Submits task `T`, a `TaskMany`, to run on another task's result
-        once it exists, for `n` results."""
+        once it exists, for `n` results; `keep_on_worker` as for the first
+        form."""
         Self._check_registered[T]()
-        return self._c.remote_many[T](arg, n)
+        return self._c.remote_many[T](arg, n, keep_on_worker=keep_on_worker)
 
     def remote_many[
         X: AnyType, //, T: ManyLike
-    ](mut self, args: List[ObjectRef[X]], n: Int) raises -> List[
-        ObjectRef[T.Part]
-    ]:
+    ](
+        mut self,
+        args: List[ObjectRef[X]],
+        n: Int,
+        *,
+        keep_on_worker: Bool = False,
+    ) raises -> List[ObjectRef[T.Part]]:
         """Submits task `T`, a `TaskMany` taking a `Seq[X]`, to run on these
-        results once they exist, for `n` results.
+        results once they exist, for `n` results; `keep_on_worker` as for the
+        first form.
 
         A shuffle's later stage takes this shape: it partitions again what
         earlier tasks made, without the driver fetching it.
         """
         Self._check_registered[T]()
-        return self._c.remote_many[T](args, n)
+        return self._c.remote_many[T](args, n, keep_on_worker=keep_on_worker)
 
     def stream[
         T: StreamLike

@@ -258,7 +258,11 @@ struct Partition[T: ManyLike, parts: Int, budget: Int = 4](OpLike):
         var refs = List[ObjectRef[NoneType]](capacity=len(inputs))
         for id in inputs:
             refs.append(ObjectRef[NoneType](id))
-        return c.remote_many[Self.T](refs, Self.parts)[0].id
+        # Its pieces stay on their workers however small, so a shuffle's
+        # many small pieces aren't held by the head (`KEEP_ON_WORKER`).
+        return c.remote_many[Self.T](refs, Self.parts, keep_on_worker=True)[
+            0
+        ].id
 
 
 struct Reduce[T: WithLike, budget: Int = 16](OpLike):

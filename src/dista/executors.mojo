@@ -115,6 +115,9 @@ struct Job(Movable):
     var window: Int
     """A `TaskStream`'s window: how many items it may put that its driver
     hasn't taken; 0, any."""
+    var keep: Bool
+    """A `TaskMany` whose results stay on the worker whatever their size
+    (`KEEP_ON_WORKER`)."""
     var started: UInt64
     var ended: UInt64
     var ok: Bool
@@ -131,6 +134,7 @@ struct Job(Movable):
         many: Int = 0,
         epoch: Int = 0,
         window: Int = 0,
+        keep: Bool = False,
     ):
         self.object_id = object_id
         self.task_id = task_id
@@ -140,6 +144,7 @@ struct Job(Movable):
         self.many = many
         self.epoch = epoch
         self.window = window
+        self.keep = keep
         self.started = 0
         self.ended = 0
         self.ok = False

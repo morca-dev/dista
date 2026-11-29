@@ -60,6 +60,7 @@ from dista.frame import (
     check_payload,
     decode_addr,
     fetch_payload,
+    many_word,
     read_frame,
     write_frame,
     append_frame,
@@ -723,13 +724,20 @@ struct Client(Movable):
 
     def remote_many[
         T: ManyLike
-    ](mut self, arg: T.A, n: Int) raises -> List[ObjectRef[T.Part]]:
+    ](
+        mut self, arg: T.A, n: Int, *, keep_on_worker: Bool = False
+    ) raises -> List[ObjectRef[T.Part]]:
         """Submits task `T`, a `TaskMany`, on `arg`, for `n` results: each is
-        an object of its own, the `n` values of the `Seq` it returns."""
+        an object of its own, the `n` values of the `Seq` it returns.
+
+        With `keep_on_worker`, every result stays on the worker that made it,
+        however small, rather than going to the head and this driver
+        (`KEEP_ON_WORKER`): a shuffle's many small pieces then live in the
+        workers' stores, which spill, not in the head's memory."""
         if n < 1:
             raise Error("remote_many needs at least one result")
         var body = List[UInt8]()
-        put_scalar[DType.uint64](body, UInt64(n))
+        put_scalar[DType.uint64](body, many_word(n, keep_on_worker))
         encode(arg, body)
         var refs = List[ObjectRef[T.Part]](capacity=n)
         for _ in range(n):
@@ -741,37 +749,58 @@ struct Client(Movable):
 
     def remote_many[
         T: ManyLike
-    ](mut self, arg: ObjectRef[T.A], n: Int) raises -> List[ObjectRef[T.Part]]:
+    ](
+        mut self,
+        arg: ObjectRef[T.A],
+        n: Int,
+        *,
+        keep_on_worker: Bool = False,
+    ) raises -> List[ObjectRef[T.Part]]:
         """Submits task `T`, a `TaskMany`, to run on another task's result
-        once it exists, for `n` results."""
-        return self._submit_many_after[T.Part](T.id(), [arg.id], False, n)
+        once it exists, for `n` results; `keep_on_worker` as for the first
+        form."""
+        return self._submit_many_after[T.Part](
+            T.id(), [arg.id], False, n, keep_on_worker
+        )
 
     def remote_many[
         X: AnyType, //, T: ManyLike
-    ](mut self, args: List[ObjectRef[X]], n: Int) raises -> List[
-        ObjectRef[T.Part]
-    ]:
+    ](
+        mut self,
+        args: List[ObjectRef[X]],
+        n: Int,
+        *,
+        keep_on_worker: Bool = False,
+    ) raises -> List[ObjectRef[T.Part]]:
         """Submits task `T`, a `TaskMany` taking a `Seq[X]`, to run on these
         results once they all exist, for `n` results: a shuffle's second
-        stage, partitioning what the first made."""
+        stage, partitioning what the first made. `keep_on_worker` as for the
+        first form; a flow's `Partition` sets it."""
         comptime assert (
             reflect[T.A].base_name() == "Seq"
         ), "a task given a list of ObjectRefs must take a Seq"
         var deps = List[UInt64](capacity=len(args))
         for r in args:
             deps.append(r.id)
-        return self._submit_many_after[T.Part](T.id(), deps, True, n)
+        return self._submit_many_after[T.Part](
+            T.id(), deps, True, n, keep_on_worker
+        )
 
     def _submit_many_after[
         X: AnyType
     ](
-        mut self, task_id: UInt64, deps: List[UInt64], gather: Bool, n: Int
+        mut self,
+        task_id: UInt64,
+        deps: List[UInt64],
+        gather: Bool,
+        n: Int,
+        keep_on_worker: Bool = False,
     ) raises -> List[ObjectRef[X]]:
         if n < 1:
             raise Error("remote_many needs at least one result")
         var flags = MANY | (GATHER if gather else UInt8(0))
         var body: List[UInt8] = [flags]
-        put_scalar[DType.uint64](body, UInt64(n))
+        put_scalar[DType.uint64](body, many_word(n, keep_on_worker))
         put_scalar[DType.uint64](body, UInt64(len(deps)))
         for d in deps:
             put_scalar[DType.uint64](body, d)
