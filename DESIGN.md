@@ -1259,7 +1259,7 @@ it.
 | 1 | **Done.** **Partition and Reduce**: the two operators, `WithLike`, `ManyLike.Part`'s bound, the checks, the two-chain executor, results by partition, raised errors failing the flow, `partition_of`. | `tests/test_flow_partition.mojo` in local mode: test_shuffle's group-by as a flow, 8 inputs of 20 batches, `parts` 4, equal to one process's `Dict`; inputs with no batches, and a partition no key reaches, each handed out once; a raising split fails the flow and leaves the stores empty; two runs give bit-identical float sums; `tests/compile_fail` cases for a `Reduce` without a `Partition`, a piece type that doesn't match, and a `Reduce` whose task doesn't take an `Int`. | ~800 |
 | 2 | **Done.** **Losses**: the barrier's piece check, rerun before it, the clear failure after it, per-partition bytes in `stats`. | `tests/flow_loss.sh`, partition case: the worker holding the most pieces killed before the barrier gives exact results with at least one rerun; killed while reducers run, the flow fails with the message and the stores are empty. `tests/head_restart.sh` with a partition flow restarted before its barrier finishes exact. | ~500 |
 | 3 | **Done.** **Pieces stay on their worker**: a flag on the task-many frames so a `Partition`'s pieces are stored whatever their size. | 2,000 pieces of 10 KB: the head's memory doesn't grow with them. With `DISTA_STORE_BYTES` room for a quarter of the pieces, the rest spill, the result is exact and the spill files are gone when the run ends. A program that doesn't set the flag sends the bytes it sent before. | ~400 |
-| 4 | **bench/shuffle as a flow**: `deploy/shuffle_flow.mojo`, printing the same `ANSWER` and `TOP` lines; `bench/shuffle/README.md` updated. | `TAXI_MODE=both` passes on the local table: the flow's answer equals one process's and the hand-written version's. CI builds it. | ~300 |
+| 4 | **Done.** **bench/shuffle as a flow**: `deploy/shuffle_flow.mojo`, printing the same `ANSWER` and `TOP` lines; `bench/shuffle/README.md` updated. | `TAXI_MODE=both` passes on the local table: the flow's answer equals one process's and the hand-written version's. CI builds it. | ~300 |
 | 5 | **The runs on `sai`** and their write-up in `bench/shuffle/results/`, as `bench/embed` did: the flow, the hand-written dista version and Ray (`shuffle_ray.py`) on the same table, workers and CPU sets, `PARTS` 16 and 64, 3 passes each, time and peak memory (the sum of PSS over the job's processes). Then the flow again with `DISTA_STORE_BYTES` at a quarter of the pieces' bytes. | The bars below. | write-up |
 
 **PR 1, as built.** What differs from the plan above, and why:
@@ -1386,6 +1386,68 @@ it.
   counts in `FlowStats.unsized_pieces` (`tests/head_restart.sh`'s partition
   flow shows 4); before, small pieces always had one.
 - `_run_many`'s three copies of a partition task's pieces are as they were.
+
+**PR 4, as built.** What differs from the plan above, and why:
+
+- **The stream puts running totals**, not each batch's own sums: it adds
+  every trip into one dense array per file, as the hand-written map task
+  does, and each item is the groups of the keys that batch has with the
+  file's totals so far. The partition task keeps each key's last totals,
+  which are the file's. An item has the same keys as a batch's own sums
+  would, so it is no bigger, and the sums are added in the hand-written
+  order: the flow's answer is the hand-written version's to the last bit,
+  `ANSWER` and `TOP` lines alike, at 16 and 64 partitions. Per-batch sums
+  merged later would agree only to about 1e-15.
+- **The partition task needs no dense array**: it reads the items last
+  first and keeps a key the first time it sees it, with a flag per key
+  (1.7 MB, not the 54 MB of sums), so a piece's groups are in no order,
+  which the reducer doesn't need. The reducer is the hand-written one
+  (`MergeZones` calls `reduce_zones`).
+- **An input's gathered size** on the local table: 3 or 4 batches, whose
+  items are 12.2 to 17.2 MB (14.7 MB on average, 352 MB over the 24 files).
+  The pieces are 166 MB in all, 384 at `PARTS` 16 (about 430 KB each, all
+  over 64 KiB) and 1,536 at 64.
+- **`PARTS` is set when building**, `-D SHUFFLE_PARTS=<n>` (default 16,
+  `get_defined_int`), and `pixi run -e data build-shuffle`
+  (`bench/shuffle/build.sh`) builds `build/shuffle-flow-16` and `-64` with
+  `build/shuffle`, which the data job in CI now does too. A binary per size
+  keeps the split function's part count a constant, as the plan's
+  `Partition` wants; `SHUFFLE_REDUCERS`, if set, must equal it, or the
+  program says how to build the size asked for.
+- **The read opens up to 64 streams** (`Read[ScanGroups, 64]`), so the
+  workers' slots set the count, less the one a flow's read leaves for the
+  tasks after it; the default 4 would cap it below the slots at
+  `DISTA_WORKER_SLOTS=2`.
+- **`TAXI_MODE=both` also runs the hand-written shuffle** in the same
+  process, on the same workers with `PARTS` reducers, and checks the
+  flow against it and against one process, printing a `DIFF` line for
+  each: 0, bit-identical, against the hand-written version, and 9.4e-14
+  against one process, whose threads add their files in another order
+  (the hand-written version isn't bit-identical to it either). Both checks
+  are the bench's (`check_answer`: counts and the top 10's keys and counts
+  exactly, sums to 1e-9).
+- **The shared code** is `deploy/zone_hours.mojo`: what was
+  `deploy/shuffle.mojo`'s but its `main`, with its private names made
+  public (`top_of`, `scan_of`, `one_process`, `distributed`, ...),
+  `Dense.add_counted`, which `add` now calls, and `distributed` generic
+  over the runtime's tasks. `deploy/shuffle.mojo` prints what it printed
+  before, line for line on the local table.
+- **A first look at the time**, one run each of 5 passes on the shared Mac
+  (10 cores), 4 local workers: at one slot per worker, 16 partitions, the
+  flow 1.22 to 1.25 s and the hand-written version 0.87 to 0.89 s; at 64,
+  1.25 to 1.30 s and 0.94 to 0.96 s. At two slots per worker, 0.82 to 0.83
+  s against 0.64 to 0.75 s (16), 0.85 to 0.88 s against 0.70 to 0.79 s
+  (64). The timeline shows why at one slot: the flow reads 3 files at a
+  time where the hand-written version runs 4 map tasks, since the read
+  leaves a slot for the partition tasks; its streams took 3.40 s of slot
+  time, the map tasks 3.47 s, so the gap is that cap. The partition tasks
+  add 0.44 s of slot time (18 ms a file: decoding its items and encoding
+  its pieces) on the slot left free. Meeting PR 5's 15% bar needs that
+  slot back, for instance more slots per worker, or the operators after
+  the read in a worker group of their own so the read isn't capped; not
+  changed here.
+- `deploy/Dockerfile.taxi` and `tests/kind_taxi.sh` still build and run
+  only the hand-written version; nothing in `src/dista/` changed.
 
 **Bars for PR 5** (to confirm): every answer exact against one process;
 the flow's median pass within 15% of the hand-written version's and no

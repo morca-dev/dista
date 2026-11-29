@@ -202,6 +202,8 @@ jobs:
         run: pixi run -e data test-parquet
       - name: A distributed Iceberg scan equals a local one
         run: pixi run -e data test-iceberg
+      - name: Build the shuffle benchmark, by hand and as a flow
+        run: pixi run -e data build-shuffle
       - if: always() && github.event_name != 'pull_request'
         name: Prune Mojo's compile cache
         run: find .pixi/envs/data/share/max/cache -type f -mtime +7 -delete || true

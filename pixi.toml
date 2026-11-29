@@ -166,6 +166,9 @@ test-iceberg = { cmd = "scripts/mojo-build.sh -I src $DEP_INC tests/test_iceberg
 build-data-tests = { cmd = "scripts/build-tests.sh tests/test_parquet_tasks.mojo tests/test_iceberg_scan.mojo" }
 test-data = { depends-on = ["build-data-tests", "test-parquet", "test-iceberg"] }
 bench-readpath = { cmd = "scripts/mojo-build.sh -I src $DEP_INC bench/readpath.mojo -o build/readpath && ./build/readpath" }
+# The shuffle benchmark's dista programs (bench/shuffle/README.md): by hand,
+# and as a flow with 16 and 64 partitions.
+build-shuffle = { cmd = "sh bench/shuffle/build.sh" }
 
 # Fuzzing with mozz (packaged for magmalake as mozz_mlake), as flare does: one
 # harness per parser or protocol under fuzz/, built with every bounds check
