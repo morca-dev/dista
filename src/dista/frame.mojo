@@ -16,7 +16,7 @@ Every frame is a 4-byte little-endian length, then that many bytes:
 | 3 error | worker to head, head to driver | a UTF-8 message |
 | 4 hello | driver, worker or observer to head | role byte (`ROLE_*`), the registry hash u64 (an observer's is ignored); a worker adds its object server's address, then its slots u64 when not 1, or when it has a group, then its group as a length byte and the name |
 | 5 welcome | head to driver | the driver's number, u64, then the head's epoch, u64 |
-| 6 task-after | driver to head | flags byte (`GATHER`, `WITH_VALUE`, `MANY`, `STREAM`), with `MANY` the result count u64 or with `STREAM` the window u64, count u64, then that many object IDs; with `WITH_VALUE`, a length u64 and the encoded value |
+| 6 task-after | driver to head | flags byte (`GATHER`, `WITH_VALUE`, `MANY`, `STREAM`), with `MANY` the result count u64 (its top bit `KEEP_ON_WORKER`) or with `STREAM` the window u64, count u64, then that many object IDs; with `WITH_VALUE`, a length u64 and the encoded value |
 | 7 stored | worker to head | the result's size, u64: it stayed on the worker |
 | 8 located | head to driver | the address of the worker holding the result |
 | 9 fetch | driver or worker to a worker | none, or the largest part the fetcher takes, u64: send that object back as a result frame, or if it's larger than that part, as part frames |
@@ -38,7 +38,7 @@ Every frame is a 4-byte little-endian length, then that many bytes:
 | 25 covered | head to driver | the newest of this driver's calls to the actor a checkpoint now includes, u64; the object ID names the actor |
 | 26 status | observer to head, head to observer | none; the reply is the head's state as UTF-8 text |
 | 27 stop | observer to head, head to worker | none: shut down; a worker exits instead of rejoining |
-| 28 task-many | driver to head, head to worker | the number of results u64, then the encoded argument; the results are this object ID and the ones after it |
+| 28 task-many | driver to head, head to worker | the number of results u64 (its top bit `KEEP_ON_WORKER`), then the encoded argument; the results are this object ID and the ones after it |
 | 29 drain | worker to head | none: the worker was told to stop; it takes no more work, and leaves once the head says stop |
 | 30 adopt | head to worker | a draining worker's location of the object: fetch it and keep it |
 | 31 adopted | worker to head | 1 and the object's new location, or 0 and why not |
@@ -115,6 +115,15 @@ with its own result, stored or error frame, as if each were a task. When
 some of those results live on workers, the head sends the task as
 task-inputs, and the worker fetches them before it runs the task. An address
 is 12 bytes: the IPv4 address, then the port as a u64.
+
+Every frame that runs a `TaskMany` (task-many, and task-after and
+task-inputs with `MANY`) carries its number of results as a u64, which is at
+most 2^20. Its top bit, `KEEP_ON_WORKER`, says the results stay on the
+worker that made them whatever their size: answered with stored frames, not
+result frames, so the head never holds their bytes (a `Partition`'s pieces,
+`remote_many(..., keep_on_worker=True)`). An empty result still goes as a
+result frame, since the node store can't map an empty file. Without it the
+count, and so the frame, is what it was before the flag.
 
 A task-stream frame runs a `TaskStream`. Its worker answers each item as it
 is put, with a result or stored frame for the item's ID whose task ID is the
@@ -214,6 +223,12 @@ of its results, a u64, follows the flags byte."""
 comptime STREAM: UInt8 = 8
 """Task-after and task-inputs flag: the task is a `TaskStream`, and its
 window, a u64, follows the flags byte."""
+comptime KEEP_ON_WORKER: UInt64 = 1 << 63
+"""The top bit of a `TaskMany`'s result count, in the task-many, task-after
+and task-inputs frames: its results stay on the worker that made them,
+whatever their size."""
+comptime MAX_MANY = 1 << 20
+"""The most results a `TaskMany` may have."""
 comptime ADDR_SIZE = 12
 comptime ROLE_DRIVER: UInt8 = 1
 comptime ROLE_WORKER: UInt8 = 2
@@ -233,6 +248,25 @@ comptime _PART_HEADER = 16
 """A part's payload starts with the object's size and the part's offset."""
 comptime MAX_OBJECT = 1 << 40
 """A part frame announcing an object larger than this is garbage."""
+
+
+def many_word(n: Int, keep_on_worker: Bool) -> UInt64:
+    """A `TaskMany`'s result count as frames carry it: `n`, with
+    `KEEP_ON_WORKER` set if its results stay on their worker."""
+    var w = UInt64(n)
+    if keep_on_worker:
+        w |= KEEP_ON_WORKER
+    return w
+
+
+def parse_many(word: UInt64) raises -> Tuple[Int, Bool]:
+    """A `TaskMany`'s result count and whether its results stay on their
+    worker, from the u64 `many_word` wrote; a count outside 1 to `MAX_MANY`
+    raises."""
+    var n = Int(word & ~KEEP_ON_WORKER)
+    if n < 1 or n > MAX_MANY:
+        raise Error("bad result count ", n)
+    return (n, (word & KEEP_ON_WORKER) != 0)
 
 
 def message(payload: Span[UInt8, _]) -> String:

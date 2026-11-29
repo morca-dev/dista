@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`bench/embed`:** the same job on Ray Data (`pixi run -e ray bench-embed-ray`), and `bench-embed check`, which checks any output directory.
 - **Keyed partitions in flows:** `dista.flow`'s `Partition` and `Reduce` run a shuffle, such as a group-by, inside a flow, with results by partition; `partition_of` is a stable hash to split by, and `WithLike` names a `TaskWith`'s element type as `Elem`.
 - **Losses in a flow's shuffle:** a worker lost before a `Partition`'s barrier reads the inputs whose pieces it held again; one lost after it fails the flow naming the operator and the partition; `FlowStats.partition_bytes` gives each partition's bytes (from the new `Client.size_of`); a restarted head keeps every result of a re-sent `TaskMany` a rejoining worker had made, not only its first.
+- **A `Partition`'s pieces stay on their workers** whatever their size, in the store and spilling past it, not in the head's memory: `remote_many(..., keep_on_worker=True)`, which a flow's `Partition` sets.
 
 ### Changed
 

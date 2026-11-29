@@ -507,7 +507,9 @@ def _fresh_dir() raises:
 def test_a_partition_task_whose_worker_dies_reads_its_input_again() raises:
     """With `DISTA_TASK_RETRIES=0` the head doesn't run the killed task
     again, and fails its pieces with a loss: the flow reads input 3 again,
-    makes its pieces again, and the result is exact."""
+    makes its pieces again, and the result is exact. The pieces of other
+    inputs that worker made are lost with it (they stay on their worker,
+    `KEEP_ON_WORKER`), so the barrier may read those inputs again too."""
     _fresh_dir()
     _ = setenv("DISTA_TASK_RETRIES", "0")
     var rt = Runtime[RowsOf, SplitDyingOnce, ReduceRows](workers=6)
@@ -525,9 +527,10 @@ def test_a_partition_task_whose_worker_dies_reads_its_input_again() raises:
         got[done.input] = rt.take(done.refs[0])
     var st = run.stats()
     print("  ", st)
-    assert_equal(st.ops[1].reruns, 1, String(st))
-    assert_equal(st.ops[0].submitted, INPUTS + 1, String(st))
-    assert_equal(st.ops[1].submitted, INPUTS + 1, String(st))
+    var reruns = st.ops[1].reruns
+    assert_true(reruns >= 1, String(st))
+    assert_equal(st.ops[0].submitted, INPUTS + reruns, String(st))
+    assert_equal(st.ops[1].submitted, INPUTS + reruns, String(st))
     _assert_exact(got, _want(_inputs(INPUTS)), False)
     _assert_empty(rt)
 

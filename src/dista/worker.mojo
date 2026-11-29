@@ -115,6 +115,9 @@ from dista.frame import (
     encode_addr,
     fetch_part,
     fetch_payload,
+    KEEP_ON_WORKER,
+    many_word,
+    parse_many,
     part_payload_size,
 )
 from dista.checkpoint import (
@@ -256,6 +259,8 @@ struct TaskInputs(Movable):
     """A `TaskWith`'s value, which goes before the inputs; or empty."""
     var window: Int
     """A `TaskStream`'s window; -1 for any other task."""
+    var keep: Bool
+    """A `TaskMany` whose results stay here whatever their size."""
 
 
 def parse_task_inputs(payload: Span[UInt8, _]) raises -> TaskInputs:
@@ -266,10 +271,12 @@ def parse_task_inputs(payload: Span[UInt8, _]) raises -> TaskInputs:
     var gather = (flags & GATHER) != 0
     var pos = 1
     var many = 0
+    var keep = False
     if flags & MANY:
-        many = Int(get_scalar[DType.uint64](payload, pos))
-        if many < 1 or many > 1 << 20:
-            raise Error("bad task-inputs result count ", many)
+        try:
+            many, keep = parse_many(get_scalar[DType.uint64](payload, pos))
+        except e:
+            raise Error("bad task-inputs: ", e)
     var window = -1
     if flags & STREAM:
         if flags & MANY or len(payload) - pos < 16:
@@ -313,7 +320,7 @@ def parse_task_inputs(payload: Span[UInt8, _]) raises -> TaskInputs:
         value = List[UInt8](payload[pos:])
     elif pos != len(payload):
         raise Error("task-inputs with ", len(payload) - pos, " bytes left over")
-    return TaskInputs(many, gather, inputs^, value^, window)
+    return TaskInputs(many, gather, inputs^, value^, window, keep)
 
 
 struct _Input(Movable):
@@ -390,6 +397,8 @@ struct _Parked(Movable):
     """A `TaskMany`'s number of results; 0 for any other task."""
     var window: Int
     """A `TaskStream`'s window; -1 for any other task."""
+    var keep: Bool
+    """A `TaskMany` whose results stay here whatever their size."""
 
     def __init__(
         out self,
@@ -400,11 +409,13 @@ struct _Parked(Movable):
         var value: List[UInt8],
         many: Int = 0,
         window: Int = -1,
+        keep: Bool = False,
     ):
         self.object_id = object_id
         self.task_id = task_id
         self.many = many
         self.window = window
+        self.keep = keep
         self.gather = gather
         self.inputs = inputs^
         self.value = value^
@@ -1009,6 +1020,7 @@ struct Worker[
                     spec.value.copy(),
                     many,
                     window,
+                    spec.keep,
                 )
             )
         elif f.kind == KIND_STOP:
@@ -1418,7 +1430,7 @@ struct Worker[
         args.reserve(size)
         # A `TaskMany` runs on its number of results, then the input.
         if p.many > 0:
-            put_scalar[DType.uint64](args, UInt64(p.many))
+            put_scalar[DType.uint64](args, many_word(p.many, p.keep))
         if p.window >= 0:
             # A `TaskStream` runs on its window, then the input.
             put_scalar[DType.uint64](args, UInt64(p.window))
@@ -1993,6 +2005,7 @@ struct Worker[
                 )
                 continue
             var many = 0
+            var keep = False
             var args = t.args^
             t.args = List[UInt8]()
             if kind == KIND_TASK_MANY:
@@ -2000,7 +2013,10 @@ struct Worker[
                     self._report_error(t.object_id, "a truncated TaskMany")
                     continue
                 var pos = 0
-                many = Int(get_scalar[DType.uint64](args, pos))
+                # Checked by the head; its top bit says where results go.
+                var word = get_scalar[DType.uint64](args, pos)
+                many = Int(word & ~KEEP_ON_WORKER)
+                keep = (word & KEEP_ON_WORKER) != 0
                 var rest = List[UInt8](args[8:])
                 args = rest^
             elif kind == KIND_TASK_STREAM:
@@ -2027,6 +2043,7 @@ struct Worker[
                     many,
                     self._epoch,
                     window,
+                    keep,
                 ),
                 halted=self._stops.pop(t.object_id, False),
             )
@@ -2079,7 +2096,13 @@ struct Worker[
                         self._span(obj, j.arrived, j.started)
                         self._report_error(obj, why)
                     else:
-                        self._finish(obj, j.arrived, j.started, parts[k].copy())
+                        self._finish(
+                            obj,
+                            j.arrived,
+                            j.started,
+                            parts[k].copy(),
+                            keep=j.keep,
+                        )
             elif j.ok:
                 var out = List[UInt8]()
                 swap(out, j.out)
@@ -2127,11 +2150,15 @@ struct Worker[
         var first = t.object_id
         var started = wall_ns()
         var n = 0
+        var keep = False
         var parts = List[List[UInt8]]()
         var why = String()
         try:
             var pos = 0
-            n = Int(get_scalar[DType.uint64](t.args, pos))
+            # Checked by the head; its top bit says where results go.
+            var word = get_scalar[DType.uint64](t.args, pos)
+            n = Int(word & ~KEEP_ON_WORKER)
+            keep = (word & KEEP_ON_WORKER) != 0
             var out = List[UInt8]()
             Self.dispatch(t.task_id, List[UInt8](t.args[8:]), out, self._ctx)
             parts = split_parts(out)
@@ -2147,7 +2174,9 @@ struct Worker[
                 self._span(obj, t.arrived, started)
                 self._report_error(obj, why)
             else:
-                self._finish(obj, t.arrived, started, parts[k].copy())
+                self._finish(
+                    obj, t.arrived, started, parts[k].copy(), keep=keep
+                )
 
     def _run_stream(mut self, var t: _Ready):
         """Runs a `TaskStream` on the loop's thread: each `put` stores and
@@ -2243,10 +2272,13 @@ struct Worker[
         started: UInt64,
         var out: List[UInt8],
         stream: UInt64 = 0,
+        keep: Bool = False,
     ):
         """Sends a small result to the head, or stores a large one here. A
-        stream's item (`stream` its ID) has no span of its own."""
-        if len(out) <= INLINE_LIMIT:
+        stream's item (`stream` its ID) has no span of its own. With `keep`
+        (`KEEP_ON_WORKER`) a small result is stored here too, unless it's
+        empty: the store can't map an empty file."""
+        if len(out) <= INLINE_LIMIT and (not keep or len(out) == 0):
             if stream == 0:
                 self._span(obj, arrived, started)
             self._to_head(KIND_RESULT, obj, out, stream)
