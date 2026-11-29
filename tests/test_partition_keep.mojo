@@ -31,7 +31,6 @@ from dista.flow import Flow, Partition, Read, Reduce, partition_of
 from dista.frame import (
     GATHER,
     KEEP_ON_WORKER,
-    KIND_FREE,
     KIND_HELLO,
     KIND_RESULT,
     KIND_STORED,
@@ -52,7 +51,7 @@ from dista.frame import (
     write_frame,
 )
 from dista.head import DRIVER_SHIFT, Head
-from dista.socket import Listener, Stream, poll_readable, stream_pair
+from dista.socket import Listener, Stream, stream_pair
 from dista.store import Location
 from dista.worker import parse_task_inputs
 
