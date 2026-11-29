@@ -1261,6 +1261,25 @@ struct Client(Movable):
                 pass
         return None
 
+    def size_of(self, id: UInt64) -> Optional[Int]:
+        """The encoded bytes of object `id`'s result, known without fetching:
+        a small result's from the copy here, a stored one's from where it
+        lives. None while its task runs, if it failed, after it's released,
+        and while a restarted head hasn't said where a stored one is."""
+        if id in self._errors:
+            return None
+        if id in self._results:
+            try:
+                return len(self._results[id])
+            except:
+                pass
+        elif id in self._located:
+            try:
+                return self._where(id).size
+            except:
+                pass
+        return None
+
     def _read_one(mut self) raises:
         var f: Optional[Frame]
         try:

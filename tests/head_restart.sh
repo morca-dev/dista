@@ -10,7 +10,9 @@
 # workers rejoin in their group, the driver sends its groups frame again,
 # and both stay on them, the actor restored from its checkpoint too. A flow
 # is running too, its streams open: they are interrupted, the flow reads
-# their inputs again, and its results must be exact.
+# their inputs again, and its results must be exact. A flow with a Partition
+# runs on two workers of group shuffle, the driver inside its `next` and its
+# barrier not passed when the head dies: its partitions must be exact.
 set -euo pipefail
 mkdir -p build
 export DISTA_CHECKPOINT_URI=$PWD/build/restart-checkpoints
@@ -46,6 +48,10 @@ for _ in 1 2 3 4; do
 done
 for _ in 1 2; do
   DISTA_GROUP=gpu DISTA_ROLE=worker DISTA_HEAD=localhost:$port ./build/restart-driver >> build/restart-workers.log 2>&1 &
+  pids+=($!)
+done
+for _ in 1 2; do
+  DISTA_GROUP=shuffle DISTA_ROLE=worker DISTA_HEAD=localhost:$port ./build/restart-driver >> build/restart-workers.log 2>&1 &
   pids+=($!)
 done
 
@@ -88,7 +94,10 @@ grep "^stream" build/restart-driver.log
 grep -q "^flow: 240 results exact, [1-9][0-9]* inputs read again$" build/restart-driver.log \
   || { echo "FAIL: the flow: $(grep '^flow' build/restart-driver.log)"; exit 1; }
 grep "^flow" build/restart-driver.log
+grep -q "^group-by: 12000 keys counted exactly, [0-9]* inputs read again, 1 head restarts in it;" build/restart-driver.log \
+  || { echo "FAIL: the group-by: $(grep '^group-by' build/restart-driver.log)"; exit 1; }
+grep "^group-by" build/restart-driver.log
 grep -q "resuming" build/restart-driver.log || { echo "FAIL: the driver never lost its head"; exit 1; }
 grep "restoring actor" build/restart-head.log || { echo "FAIL: the actor wasn't restored from a checkpoint"; exit 1; }
 [ "$(grep -c "restoring actor" build/restart-head.log)" -ge 2 ] || { echo "FAIL: both actors weren't restored from a checkpoint"; exit 1; }
-echo "PASS head restart: killed mid-run, workers rejoined in their groups, the driver resumed, answers and both actors' counts exact, the stream interrupted, the flow exact"
+echo "PASS head restart: killed mid-run, workers rejoined in their groups, the driver resumed, answers and both actors' counts exact, the stream interrupted, the flows exact"

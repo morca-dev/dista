@@ -4,13 +4,20 @@ one process's `Dict` and with float sums bit-identical across runs; inputs
 with no batches, no inputs at all, and partitions no key reaches, each
 partition handed out once; a raising split, a split with the wrong number of
 pieces and a raising reducer each fail the flow and leave the stores empty;
-and `partition_of` is the stable hash it says it is."""
+a partition task whose worker dies reads its input again, exactly, and one
+dying on every attempt fails the flow after its retries; and `partition_of`
+is the stable hash it says it is. tests/flow_loss.sh kills workers holding
+pieces, before the barrier and after it."""
 
+from std.os import getenv, makedirs, setenv, unsetenv
+from std.os.path import exists
 from std.testing import TestSuite, assert_equal, assert_true
+from std.time import perf_counter_ns
 
 from dista import Emit, Runtime, Seq, Task, TaskLike, TaskMany, TaskStream
 from dista import TaskWith
 from dista.flow import Flow, Map, Partition, Read, Reduce, partition_of
+from dista.socket import exit_now
 
 comptime INPUTS = 8
 comptime BATCHES = 20
@@ -113,6 +120,38 @@ def split_raising(batches: Seq[Seq[Row]]) raises -> Seq[Seq[Row]]:
     return _split(batches, True)
 
 
+def _is_input(batches: Seq[Seq[Row]], m: Int) -> Bool:
+    """Whether these are input `m`'s batches, by its first row's key."""
+    if len(batches) == 0 or len(batches.items[0]) == 0:
+        return False
+    return batches.items[0].items[0].key == row(m, 0, 0).key
+
+
+def _first_time(name: String) raises -> Bool:
+    """Whether this is the first call to ask for `name`, in `FLOW_TEST_DIR`:
+    it leaves a file for the next one."""
+    var path = String(getenv("FLOW_TEST_DIR"), "/", name)
+    if exists(path):
+        return False
+    with open(path, "w") as f:
+        f.write("1")
+    return True
+
+
+def split_dying_once(batches: Seq[Seq[Row]]) raises -> Seq[Seq[Row]]:
+    """`split_rows`, but the first call on input 3 kills its worker."""
+    if _is_input(batches, 3) and _first_time("died"):
+        exit_now(9)
+    return _split(batches, True)
+
+
+def split_dying_on_2(batches: Seq[Seq[Row]]) raises -> Seq[Seq[Row]]:
+    """`split_rows`, but every call on input 2 kills its worker."""
+    if _is_input(batches, 2):
+        exit_now(9)
+    return _split(batches, True)
+
+
 def split_short(batches: Seq[Seq[Row]]) raises -> Seq[Seq[Row]]:
     """One piece too few."""
     var parts = _split(batches, True)
@@ -189,6 +228,8 @@ comptime SplitRows = TaskMany[Seq[Seq[Row]], Seq[Row], split_rows]
 comptime SplitByMod = TaskMany[Seq[Seq[Row]], Seq[Row], split_by_mod]
 comptime SplitRaising = TaskMany[Seq[Seq[Row]], Seq[Row], split_raising]
 comptime SplitShort = TaskMany[Seq[Seq[Row]], Seq[Row], split_short]
+comptime SplitDyingOnce = TaskMany[Seq[Seq[Row]], Seq[Row], split_dying_once]
+comptime SplitDyingOn2 = TaskMany[Seq[Seq[Row]], Seq[Row], split_dying_on_2]
 comptime ReduceRows = TaskWith[Int, Seq[Row], Seq[Row], reduce_rows]
 comptime ReduceRaising = TaskWith[Int, Seq[Row], Seq[Row], reduce_raising]
 comptime CountPieces = TaskWith[Int, Seq[Row], Seq[Int], count_pieces]
@@ -304,6 +345,11 @@ def test_a_group_by_equals_one_process() raises:
     assert_equal(st.ops[3].submitted, PARTS)
     assert_equal(st.ops[4].finished, PARTS)
     assert_equal(st.reruns(), 0)
+    # Every partition has pieces from every input, sized at the barrier.
+    assert_equal(len(st.partition_bytes), PARTS)
+    for j in range(PARTS):
+        assert_true(st.partition_bytes[j] > 0, String(st))
+    assert_equal(st.unsized_pieces, 0)
     _assert_empty(rt)
 
 
@@ -444,6 +490,70 @@ def test_a_raising_reducer_fails_the_flow_and_frees_everything() raises:
         msg,
     )
     assert_true(" failed on partition 2: reducer 2 broke" in msg, msg)
+    _assert_empty(rt)
+
+
+def _fresh_dir() raises:
+    """A new directory for this test's files, in `FLOW_TEST_DIR`."""
+    var dir = String(
+        getenv("TMPDIR", "/tmp"),
+        "/dista-test-flow-partition-",
+        perf_counter_ns(),
+    )
+    makedirs(dir)
+    _ = setenv("FLOW_TEST_DIR", dir)
+
+
+def test_a_partition_task_whose_worker_dies_reads_its_input_again() raises:
+    """With `DISTA_TASK_RETRIES=0` the head doesn't run the killed task
+    again, and fails its pieces with a loss: the flow reads input 3 again,
+    makes its pieces again, and the result is exact."""
+    _fresh_dir()
+    _ = setenv("DISTA_TASK_RETRIES", "0")
+    var rt = Runtime[RowsOf, SplitDyingOnce, ReduceRows](workers=6)
+    _ = unsetenv("DISTA_TASK_RETRIES")
+    comptime Dying = Flow[
+        Read[RowsOf], Partition[SplitDyingOnce, PARTS], Reduce[ReduceRows]
+    ]
+    var run = Dying.start(rt, _inputs(INPUTS))
+    var got = List[Seq[Row]](length=PARTS, fill=Seq[Row]())
+    while True:
+        var r = run.next(rt)
+        if not r:
+            break
+        var done = r.take()
+        got[done.input] = rt.take(done.refs[0])
+    var st = run.stats()
+    print("  ", st)
+    assert_equal(st.ops[1].reruns, 1, String(st))
+    assert_equal(st.ops[0].submitted, INPUTS + 1, String(st))
+    assert_equal(st.ops[1].submitted, INPUTS + 1, String(st))
+    _assert_exact(got, _want(_inputs(INPUTS)), False)
+    _assert_empty(rt)
+
+
+def test_a_partition_task_lost_on_every_attempt_fails_after_its_retries() raises:
+    _fresh_dir()
+    _ = setenv("DISTA_TASK_RETRIES", "0")
+    var rt = Runtime[RowsOf, SplitDyingOn2, ReduceRows](workers=6)
+    _ = unsetenv("DISTA_TASK_RETRIES")
+    comptime Dying = Flow[
+        Read[RowsOf], Partition[SplitDyingOn2, PARTS], Reduce[ReduceRows]
+    ]
+    var msg = String()
+    try:
+        _ = Dying.run(rt, _inputs(4), retries=2)
+    except e:
+        msg = String(e)
+    print("  ", msg)
+    assert_true(
+        msg.startswith(
+            "operator 1 (Partition test_flow_partition::split_dying_on_2)"
+            " failed on input 2 after 3 attempts: worker lost while running"
+            " this task"
+        ),
+        msg,
+    )
     _assert_empty(rt)
 
 
