@@ -55,7 +55,7 @@ def main() raises:
         )
         print("PASS shuffle: zone_hours in one process,", local[1], "ms")
         return
-    var rt = RT(workers=4)
+    var rt = RT(workers=Int(getenv("SHUFFLE_WORKERS", "4")))
     var reading = table.for_reading().to_json()
     var reducers = Int(getenv("SHUFFLE_REDUCERS", "16"))
     var passes = Int(getenv("TAXI_PASSES", "1"))
