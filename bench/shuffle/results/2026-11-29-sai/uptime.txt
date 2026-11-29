@@ -1,0 +1,40 @@
+Sun Nov 29 08:18:51 AM PST 2026
+ 08:18:51 up 9 days, 13:11,  1 user,  load average: 0.59, 1.87, 1.12
+    PID USER     %CPU     ELAPSED COMMAND
+1570284 root      9.5       00:00 sshd
+1570122 marius    3.4       00:05 systemd
+1570136 marius    2.6       00:05 user-session-he
+1570116 root      1.0       00:06 sshd
+1570138 marius    0.8       00:05 wireplumber
+Sun Nov 29 08:38:18 AM PST 2026
+ 08:38:18 up 9 days, 13:31,  1 user,  load average: 1.63, 1.75, 1.62
+Sun Nov 29 08:42:37 AM PST 2026
+ 08:42:37 up 9 days, 13:35,  1 user,  load average: 14.08, 6.44, 3.35
+    PID USER     %CPU     ELAPSED COMMAND
+1588990 marius    100       00:00 ps
+1586479 marius    0.1       02:55 wireplumber
+1586478 marius    0.1       02:55 user-session-he
+1586464 marius    0.1       02:55 systemd
+   1525 ci        0.0  9-13:35:30 containerd
+Sun Nov 29 08:54:12 AM PST 2026
+ 08:54:12 up 9 days, 13:47,  1 user,  load average: 1.62, 1.82, 2.19
+Sun Nov 29 08:54:12 AM PST 2026
+ 08:54:12 up 9 days, 13:47,  1 user,  load average: 1.62, 1.82, 2.19
+    PID USER     %CPU     ELAPSED COMMAND
+1594520 root      0.3       00:03 sshd
+   1525 ci        0.0  9-13:47:05 containerd
+   1290 root      0.0  9-13:47:06 etserver
+1586479 marius    0.0       14:30 wireplumber
+   2382 root      0.0  9-13:46:30 containerd
+Sun Nov 29 09:00:28 AM PST 2026
+ 09:00:28 up 9 days, 13:53,  1 user,  load average: 1.54, 1.48, 1.89
+Sun Nov 29 09:00:28 AM PST 2026
+ 09:00:28 up 9 days, 13:53,  1 user,  load average: 1.54, 1.48, 1.89
+    PID USER     %CPU     ELAPSED COMMAND
+1597714 marius    100       00:00 ps
+1597573 root      0.8       00:08 sshd
+   1525 ci        0.0  9-13:53:21 containerd
+   1290 root      0.0  9-13:53:22 etserver
+   2382 root      0.0  9-13:52:46 containerd
+Sun Nov 29 09:10:47 AM PST 2026
+ 09:10:47 up 9 days, 14:03,  1 user,  load average: 1.42, 1.41, 1.63

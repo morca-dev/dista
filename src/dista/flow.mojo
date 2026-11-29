@@ -145,7 +145,9 @@ struct Read[T: StreamLike, streams: Int = 4, window: Int = 16](OpLike):
     full included. So when an operator after the read runs in the read's
     group, the read opens at most that group's slots less one streams at
     once, and never fewer than one, leaving a slot for that operator's
-    tasks. The executor asks the head for the slots at `start`, again
+    tasks. Only operators before a `Partition` count: a partition task
+    starts once its input's stream has ended, so a read feeding its
+    `Partition` opens a stream on every slot. The executor asks the head for the slots at `start`, again
     before it opens a stream, and every 100 ms while the cap is below
     `streams` and inputs are left to open, as workers join and leave. A
     group whose only slot the one stream would hold, once no more of its

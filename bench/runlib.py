@@ -235,12 +235,13 @@ def machine():
 
 
 def commit(root, paths):
-    """HEAD, with `+dirty` if any of `paths` has changes."""
+    """HEAD, with `+dirty` if any tracked file in `paths` has changes
+    (untracked files, such as a results folder being written, don't count)."""
     head = subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True
     ).stdout.strip()
     dirty = subprocess.run(
-        ["git", "status", "--porcelain", "--", *paths],
+        ["git", "status", "--porcelain", "--untracked-files=no", "--", *paths],
         cwd=root, capture_output=True, text=True,
     ).stdout.strip()
     return head + ("+dirty" if dirty else "")

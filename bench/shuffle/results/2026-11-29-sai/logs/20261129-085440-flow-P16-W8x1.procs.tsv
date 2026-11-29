@@ -1,0 +1,11 @@
+pid	ppid	name	role	cpu_s	peak_mb	first_mb	first_t	last_mb	last_t
+1594704	1594599	shuffle-flow-16	driver	19.0	3752.1	12.5	0	1515.8	6
+1594722	1594704	shuffle-flow-16	head	0.1	3.0	1.6	0	3.0	6
+1594723	1594704	shuffle-flow-16	worker	4.1	377.1	143.4	0	364.5	6
+1594724	1594704	shuffle-flow-16	worker	4.0	381.0	168.7	0	360.3	6
+1594725	1594704	shuffle-flow-16	worker	3.6	378.7	176.8	0	358.4	6
+1594726	1594704	shuffle-flow-16	worker	4.0	355.8	159.7	0	355.8	6
+1594727	1594704	shuffle-flow-16	worker	3.9	361.2	143.4	0	351.6	6
+1594728	1594704	shuffle-flow-16	worker	3.8	374.9	130.1	0	357.8	6
+1594729	1594704	shuffle-flow-16	worker	3.6	378.8	123.1	0	364.7	6
+1594730	1594704	shuffle-flow-16	worker	3.2	369.1	1.4	0	364.0	6

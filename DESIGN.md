@@ -968,7 +968,7 @@ Why not actors, which exist:
 ### Streams that hold every slot (#166)
 
 - **What was wrong.** A running stream holds a slot of its worker until it ends, and keeps it once its window is full and it waits for its reader. The executor reads a stream only when the first `Map` has room, and that `Map`'s tasks need a free slot of their group. With `Runtime(workers=2)` and a `Read` of the default 4 streams followed by a `Map`, all in no group, two streams held both workers, the `Map`'s 16 tasks and the other two streams waited at the head, and nothing ever finished. One worker of two slots (`DISTA_WORKER_SLOTS=2`) hung the same way: the count is in slots, not workers.
-- **The cap.** When an operator after the read runs in the read's group, the read opens at most that group's slots less one streams at once, at least one and at most its `streams`. The slots are those the group's workers have room to fill, draining ones left out. The executor asks the head at `start`, again before it opens a stream, and every 100 ms while the cap is below the read's `streams` and inputs are left to open (its wait for the flow's tasks then ends after 100 ms), so workers that join, as in local mode just after `start` or under autoscaling, raise it. A cap that falls below the streams already open closes none of them. A read whose group no later operator uses isn't capped and asks nothing.
+- **The cap.** When an operator after the read runs in the read's group, the read opens at most that group's slots less one streams at once, at least one and at most its `streams`. The slots are those the group's workers have room to fill, draining ones left out. The executor asks the head at `start`, again before it opens a stream, and every 100 ms while the cap is below the read's `streams` and inputs are left to open (its wait for the flow's tasks then ends after 100 ms), so workers that join, as in local mode just after `start` or under autoscaling, raise it. A cap that falls below the streams already open closes none of them. A read whose group no later operator uses isn't capped and asks nothing. Only the operators before a `Partition` need the free slot (PR 5 of "Keyed partitions in flows"): a partition task starts once its input's stream has ended, so a read whose batches go straight to its `Partition`, or only through operators of other groups, opens a stream on every slot, and a group of one slot runs it.
 - **One slot raises.** If the group has one slot and no more of its workers can join, the flow raises `operator 0 (Read ...) can't run: the workers with no group have 1 slot between them, ...` from `start` or `next`, before it would hang. The head knows no more can join only in local mode, once every worker it forked in the group has said hello or gone away. In a cluster one may join at any time, so a group of one slot there runs one stream and waits for another worker.
 - **On the wire.** The stats frame now names a group in its payload, and the head's reply adds that group's slots and whether no more of its workers can join after the five counts. `Client.group_slots(group)` asks. An older driver sends an empty payload and reads the five counts, so it works with a newer head; a newer driver with an older head gets no slots, and its read keeps its `streams`, as before.
 - **What still can hang.** Streams of other drivers holding the group's slots, a group whose slots shrink, by workers lost or drained, below the streams already open, and a cluster group of one slot that never grows. In those the executor can't tell a flow that waits for a slot from one that will never get it, and it raises only where it can.
@@ -984,6 +984,13 @@ Why not actors, which exist:
 | Operators in the first version | `Read` first, then `Map` and `MapWith`, all one-to-one | a flat map and a filter from the start |
 
 ## Keyed partitions in flows (plan, 2026-11-29)
+
+**Status: complete** (PRs 1 to 5). The gate on `sai` (PR 5,
+`bench/shuffle/README.md`, "Results"): every answer exact, the flow
+bit-identical to the hand-written shuffle, 3 to 4 times faster than Ray,
+and within 7% of the hand-written version's memory, bounded by a small
+store; but 1.21 to 1.25 times the hand-written version's time, which misses
+the 15% bar.
 
 A flow's operators are one batch in, one batch out, so a group-by is still
 written by hand: map tasks split their rows by key into one partition per
@@ -1260,7 +1267,7 @@ it.
 | 2 | **Done.** **Losses**: the barrier's piece check, rerun before it, the clear failure after it, per-partition bytes in `stats`. | `tests/flow_loss.sh`, partition case: the worker holding the most pieces killed before the barrier gives exact results with at least one rerun; killed while reducers run, the flow fails with the message and the stores are empty. `tests/head_restart.sh` with a partition flow restarted before its barrier finishes exact. | ~500 |
 | 3 | **Done.** **Pieces stay on their worker**: a flag on the task-many frames so a `Partition`'s pieces are stored whatever their size. | 2,000 pieces of 10 KB: the head's memory doesn't grow with them. With `DISTA_STORE_BYTES` room for a quarter of the pieces, the rest spill, the result is exact and the spill files are gone when the run ends. A program that doesn't set the flag sends the bytes it sent before. | ~400 |
 | 4 | **Done.** **bench/shuffle as a flow**: `deploy/shuffle_flow.mojo`, printing the same `ANSWER` and `TOP` lines; `bench/shuffle/README.md` updated. | `TAXI_MODE=both` passes on the local table: the flow's answer equals one process's and the hand-written version's. CI builds it. | ~300 |
-| 5 | **The runs on `sai`** and their write-up in `bench/shuffle/results/`, as `bench/embed` did: the flow, the hand-written dista version and Ray (`shuffle_ray.py`) on the same table, workers and CPU sets, `PARTS` 16 and 64, 3 passes each, time and peak memory (the sum of PSS over the job's processes). Then the flow again with `DISTA_STORE_BYTES` at a quarter of the pieces' bytes. | The bars below. | write-up |
+| 5 | **Done.** **The runs on `sai`** and their write-up in `bench/shuffle/results/`, as `bench/embed` did: the flow, the hand-written dista version and Ray (`shuffle_ray.py`) on the same table, workers and CPU sets, `PARTS` 16 and 64, 3 passes each, time and peak memory (the sum of PSS over the job's processes). Then the flow again with `DISTA_STORE_BYTES` at a quarter of the pieces' bytes. | The bars below. | write-up |
 
 **PR 1, as built.** What differs from the plan above, and why:
 
@@ -1449,7 +1456,57 @@ it.
 - `deploy/Dockerfile.taxi` and `tests/kind_taxi.sh` still build and run
   only the hand-written version; nothing in `src/dista/` changed.
 
-**Bars for PR 5** (to confirm): every answer exact against one process;
+**PR 5, as built.** What differs from the plan above, and what the runs
+showed (`bench/shuffle/README.md`, "Results", with every run in
+`bench/shuffle/results/2026-11-29-sai/runs.tsv`):
+
+- **Two configurations of workers**, 8 and 16 workers of one slot each
+  (`SHUFFLE_WORKERS`, new in both dista programs and, as a local Ray's
+  CPUs, in `shuffle_ray.py`), so the read's reserved slot shows as it
+  shrinks. Nothing pinned, as the hand-written bench pins nothing. The
+  table was built on `sai` by taxibench's `load.sh` rather than copied.
+- **The runner** is `bench/shuffle/run.py` over `bench/runlib.py`, which is
+  `bench/embed/run.py`'s sampler moved out so both use it; it samples every
+  0.1 s (a pass is about 2 s) and records `/dev/shm`'s growth beside PSS,
+  since both stores live there.
+- **The reserved slot was part of the gap, not most of it.** Before the
+  change the read ran at most 7 streams on 8 workers and 15 on 16. The
+  larger cost was the `Partition`'s budget of 4: while 4 files wait for or
+  run their partition task, the read opens no stream, and a wave of
+  streams ends together, so slots stood idle (at 16 workers, 10.75 streams
+  at once on average against 12.56 map tasks).
+- **A change in `dista.flow`**: only the operators before a `Partition`
+  need the read to leave a slot free (`FlowRun._needs_free_slot`), since a
+  partition task starts once its input's stream has ended. A read that
+  feeds its `Partition` opens a stream on every slot, and runs on a group
+  of one slot rather than raising. Flows without a `Partition` compile to
+  what they did. `tests/test_flow_partition.mojo` runs such a flow on one
+  slot, which raised before. Measured: 3 to 6% faster at 8 workers with
+  either budget, the same at 16 workers with a budget of 64, and 3 to 5%
+  slower at 16 workers with the budget of 4, where partition tasks then
+  wait for a stream to end and hold the read back longer.
+- **The bench's budget is 64** (`-D SHUFFLE_SPLITS`, `deploy/shuffle_flow.mojo`),
+  so the slots decide: with the change, 1.21 to 1.25 times the
+  hand-written median, against 1.30 to 1.34 before; peak memory 1.05 to
+  1.07 times, the store's peak 253 to 268 MB against 230.
+- **What is left** is the flow's own work: streams take 10 to 13% more
+  slot time than the hand-written map tasks (each batch's groups built,
+  encoded and stored as an item), and partition tasks add 53 to 78 ms a
+  file. The plan's variant that puts one item per file would separate that
+  from the executor; it isn't built.
+- **Follow-up, for the user to decide: `Partition`'s default budget.** 4 is
+  too small for a read whose streams end in waves; the slots, or the
+  read's `streams`, would suit this bench. The cost is memory: the batches
+  held before the barrier are at most the read's streams plus the budget,
+  in inputs, so a budget of 64 can hold 64 inputs' batches at once (here
+  all 24 files, 352 MB at most; the measured store peak rose by 33 MB).
+  Not changed here.
+- **A partition task's peak** (three copies of its pieces, above) didn't
+  show: the largest worker was 416 to 427 MB with the flow and 391 to 422
+  MB with the hand-written version, so it isn't worth a core change yet.
+
+**Bars for PR 5** (confirmed by the user; the verdicts are in
+`bench/shuffle/README.md`, "The bars": all passed but the time): every answer exact against one process;
 the flow's median pass within 15% of the hand-written version's and no
 slower than Ray's; the flow's peak memory within 10% of the hand-written
 version's; with the small store, the flow finishes exact, spills, and its
@@ -1459,8 +1516,8 @@ because of the gather (an input's batches fetched to one worker), a
 variant whose stream puts one item per file, as the hand-written map task
 does, separates that cost from the executor's.
 
-The local taxi table (1.3 GB) has to be copied to `sai` for PR 5, and Ray's
-environment there is the one the embedding gate used.
+The local taxi table (1.3 GB) was built on `sai` for PR 5, and Ray ran in a
+venv with `bench/ray/Dockerfile`'s versions.
 
 ### Open questions for the user
 

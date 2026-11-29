@@ -1,0 +1,19 @@
+$ SHUFFLE_REDUCERS=16 SHUFFLE_WORKERS=8 TAXI_PASSES=3 TAXI_MODE=distributed DISTA_WORKER_SLOTS=1 TAXI_METADATA=file:///home/marius/dev/dista-shuffle-runs/taxibench.example/build/warehouse/warehouse/taxi/trips/metadata/00024-0b2eccff-aeaf-46c5-9649-cd3dbd090766.metadata.json /home/marius/dev/dista-shuffle-runs/dista.mojo/build/shuffle-flow-16
+TIME zone_hours 1 2316
+ANSWER zone_hours 589165 76833462 1271187027.3255374 15509766.966328662 1521706177.0900059
+TOP 1 1518686 237 236 14 46970 7.858984562863364 0.2269607257842388
+TOP 2 1518687 237 236 15 45568 8.196605600407187 0.227916481212868
+TOP 3 1512324 236 237 12 42569 7.252624144023787 0.22088450106782684
+TOP 4 1518688 237 236 16 42052 9.197929579947857 0.2628979559749731
+TOP 5 1518689 237 236 17 41325 10.10614780322563 0.2706822310859875
+TOP 6 1512327 236 237 15 39674 7.035599553657729 0.22100394190343228
+TOP 7 1518685 237 236 13 38645 8.481898632896458 0.2281825484648074
+TOP 8 1512330 236 237 18 38409 10.780743740979526 0.26339114001711245
+TOP 9 1512323 236 237 11 38382 7.151518208287217 0.21757547379008413
+TOP 10 1518690 237 236 18 38277 10.904598797208699 0.27602751638503253
+TIME zone_hours 2 2094
+TIME zone_hours 3 2117
+STATS zone_hours inputs done 16; operator 0: submitted 24, finished 87, in flight 0, reruns 0; operator 1: submitted 24, finished 24, in flight 0, reruns 0; operator 2: submitted 16, finished 16, in flight 0, reruns 0; partition bytes [10998712, 10461592, 10050632, 9941832, 10091872, 9940912, 10667672, 11229312, 11072912, 10494592, 10036712, 9803032, 9857512, 9739072, 10628472, 11200392]
+zone_hours : 589165 groups, 76833462 trips | distributed 2316 ms, one process - ms, by hand - ms
+timeline: 192 tasks in /home/marius/dev/dista-shuffle-runs/dista.mojo/build/shuffle-runs/timelines/cap-flow-W8.json
+PASS shuffle flow: zone_hours, 16 partitions; passes agree; distributed 2316 ms, one process - ms, by hand - ms

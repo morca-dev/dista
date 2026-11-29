@@ -146,13 +146,14 @@ comptime SplitZones = TaskMany[Seq[Groups], Groups, split_zones]
 comptime MergeZones = TaskWith[Int, Groups, Answer, merge_zones]
 comptime STREAMS = 64
 """Files read at once, at most: more than the workers' slots, so the slots
-decide. A flow's read leaves one slot of its workers for the tasks after
-it (`dista.flow.Read`): with one slot per worker, three of four workers
-read at a time."""
-comptime SPLITS = get_defined_int["SHUFFLE_SPLITS", 4]()
+decide. The read's next operator is the `Partition`, so its streams may
+take every slot (`dista.flow.FlowRun._needs_free_slot`)."""
+comptime SPLITS = get_defined_int["SHUFFLE_SPLITS", 64]()
 """The `Partition`'s budget: its tasks in flight and the read inputs
-waiting for one, `-D SHUFFLE_SPLITS=<n>` when building (default 4, the
-operator's). While it is full the read opens no stream."""
+waiting for one, `-D SHUFFLE_SPLITS=<n>` when building. While it is full
+the read opens no stream, so the operator's default of 4 left slots idle
+once a wave of streams ended together (bench/shuffle/README.md, "Results");
+64, like `STREAMS`, lets the slots decide."""
 comptime ZoneHours = Flow[
     Read[ScanGroups, STREAMS],
     Partition[SplitZones, PARTS, SPLITS],
