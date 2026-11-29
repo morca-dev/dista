@@ -74,14 +74,20 @@ def used_memory():
 class Sampler(runlib.Sampler):
     """runlib's, also sampling /dev/shm and the machine's used memory."""
 
-    def __init__(self, root, t0, interval):
+    def __init__(self, root, t0, interval, dirs=()):
         super().__init__(root, t0, interval)
         self.shm0, self.used0 = shm_used(), used_memory()
         self.shm_peak = self.used_peak = 0
+        self.dirs = dirs
+        self.dir_peaks = [(0, 0) for _ in dirs]  # (files, bytes), each its largest
 
     def tick(self):
         self.shm_peak = max(self.shm_peak, shm_used() - self.shm0)
         self.used_peak = max(self.used_peak, used_memory() - self.used0)
+        for i, d in enumerate(self.dirs):
+            n, size = dir_files(d)
+            files, most = self.dir_peaks[i]
+            self.dir_peaks[i] = (max(files, n), max(most, size))
 
 
 def store_dir(work):
@@ -90,6 +96,17 @@ def store_dir(work):
     if os.path.isdir(SHM):
         return os.path.join(SHM, "dista-shuffle-runs-store")
     return os.path.join(work, "store")
+
+
+def dista_roles(procs, driver):
+    """{pid: role} of a local-mode dista job: the driver forks the head
+    first, then its workers, so of its children the first started is the
+    head and the rest are workers."""
+    roles = {driver: "driver"}
+    kids = sorted((int(x["start"]), x["pid"]) for x in procs.values() if x["ppid"] == driver)
+    for i, (_start, pid) in enumerate(kids):
+        roles[pid] = "head" if i == 0 else "worker"
+    return roles
 
 
 def dir_files(d):
@@ -182,7 +199,7 @@ def build_command(a, work):
         cmd = [a.ray_python, os.path.join(ROOT, "bench", "ray", "shuffle_ray.py")]
         env["PYTHONPATH"] = os.pathsep.join(
             [os.path.join(ROOT, "bench", "ray"), a.taxibench_python])
-        env["RAY_TMPDIR"] = os.path.join(work, "ray")
+        env["RAY_TMPDIR"] = a.ray_tmp
         # One pyarrow thread per task, as the cloud bench runs Ray's workers
         # (bench/cloud/k8s/ray.yaml), and as a dista task reads.
         env["TAXI_THREADS"] = "1"
@@ -222,6 +239,9 @@ def main():
     p.add_argument("--identical-to", default="", help="an answer this one must equal as text")
     p.add_argument("--save-answer", default="", help="write this run's answer lines here")
     p.add_argument("--ray-python", default="python")
+    p.add_argument("--ray-tmp", default="/tmp/dista-shuffle-ray",
+                   help="RAY_TMPDIR, removed after the run; short, since Ray's"
+                   " socket paths must be under 108 bytes")
     p.add_argument("--taxibench-python", default=os.path.join(
         ROOT, "..", "taxibench.example", "python"))
     p.add_argument("--work", default=os.path.join(ROOT, "build", "shuffle-runs"))
@@ -267,7 +287,8 @@ def main():
                   + " ".join(shlex.quote(c) for c in cmd) + "\n")
         log.flush()
         proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
-        sampler = Sampler(proc.pid, t0, a.interval)
+        dirs = (store_dir(work), os.path.join(work, "spill")) if a.system != "ray" else ()
+        sampler = Sampler(proc.pid, t0, a.interval, dirs)
         sampler.start()
         while True:
             pid, status, usage = os.wait4(proc.pid, os.WNOHANG)
@@ -298,14 +319,17 @@ def main():
     store_left = dir_files(store_dir(work))
     spill_left = dir_files(os.path.join(work, "spill"))
     if a.system == "ray":
-        subprocess.run(["rm", "-rf", os.path.join(work, "ray")])
+        subprocess.run(["rm", "-rf", a.ray_tmp])
 
     ck = check(text, a) if code == 0 else "none"
     if a.save_answer and code == 0:
         with open(a.save_answer, "w") as f:
             f.write("\n".join(answer_lines(text)) + "\n")
 
-    sampler.write_procs(os.path.join(results, "logs", rid + ".procs.tsv"), {proc.pid: "driver"})
+    roles = (dista_roles(sampler.procs, proc.pid) if a.system != "ray"
+             else {proc.pid: "driver"})
+    sampler.write_procs(os.path.join(results, "logs", rid + ".procs.tsv"), roles)
+    workers = [x for x in sampler.procs.values() if roles.get(x["pid"]) == "worker"]
     sampler.write_series(os.path.join(results, "logs", rid + ".series.tsv"))
     cpu_sampled = sum(x["cpu"] for x in sampler.procs.values())
     cpu = max(cpu_sampled, usage.ru_utime + usage.ru_stime)
@@ -322,8 +346,14 @@ def main():
         peak_at_s=f"{sampler.peak_at:.1f}",
         shm_peak_mb=f"{sampler.shm_peak / 1e6:.1f}",
         used_peak_mb=f"{sampler.used_peak / 1e6:.1f}",
+        worker_peak_mb=f"{max((x['peak'] for x in workers), default=0):.1f}",
+        workers_peak_sum_mb=f"{sum(x['peak'] for x in workers):.1f}",
         processes=len(sampler.procs), samples=sampler.samples,
         check=ck, diffs=" | ".join(r["diffs"]),
+        store_peak=(f"{sampler.dir_peaks[0][0]} files {sampler.dir_peaks[0][1] / 1e6:.1f} MB"
+                    if a.system != "ray" else ""),
+        spill_peak=(f"{sampler.dir_peaks[1][0]} files {sampler.dir_peaks[1][1] / 1e6:.1f} MB"
+                    if a.system != "ray" else ""),
         store_left=f"{store_left[0]} files {store_left[1]} B" if a.system != "ray" else "",
         spill_left=f"{spill_left[0]} files {spill_left[1]} B" if a.system != "ray" else "",
         leftover=len(left), note=note,
@@ -340,6 +370,7 @@ def main():
     runlib.append_row(os.path.join(results, "runs.tsv"), row)
     print(json.dumps({k: row[k] for k in (
         "id", "exit", "pass_ms", "peak_mb", "shm_peak_mb", "used_peak_mb", "check",
+        "worker_peak_mb", "store_peak", "spill_peak",
         "store_left", "spill_left", "leftover", "load_before")}), flush=True)
     sys.exit(0 if code == 0 and not ck.startswith("FAILED") else 1)
 
