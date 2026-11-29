@@ -909,14 +909,30 @@ struct FlowRun[*Ops: OpLike](Movable):
                 return True
         return False
 
+    @staticmethod
+    def _needs_free_slot() -> Bool:
+        """Whether an operator a stream's batches go through while it runs,
+        one before the `Partition` (or any, without one), is in the read's
+        group, so a slot must stay free for it. A `Partition`'s task starts
+        only once its input's stream has ended and freed its slot, and the
+        batches before it are held outside any budget, so a stream never
+        waits for it: a flow whose read feeds its `Partition` may open a
+        stream on every slot."""
+        comptime for i in range(1, Self.L + 1):
+            if Self.Ops[i].Task.group_name() == Self.Ops[0].Task.group_name():
+                return True
+        return False
+
     def _set_cap(mut self, mut c: Client) raises:
         """Asks the head for the slots of the read's group, and sets how many
         streams may be open at once: those slots less one, at least one and
         at most the read's `streams`, when an operator after the read needs
-        a slot of the same group. A head older than the question leaves the
-        read's `streams`. Raises if the group has one slot and no more
-        workers can join it: its one stream would hold it, and the flow
-        would wait for ever."""
+        a slot of the same group; the slots themselves when only the
+        `Partition` and what follows it do (`_needs_free_slot`). A head
+        older than the question leaves the read's `streams`. Raises if a
+        slot must stay free and the group has one slot and no more workers
+        can join it: its one stream would hold it, and the flow would wait
+        for ever."""
         if not Self._shares_group():
             return
         self._asked = perf_counter_ns()
@@ -925,7 +941,8 @@ struct FlowRun[*Ops: OpLike](Movable):
         if not gs:
             return
         var slots = gs.value().slots
-        if gs.value().fixed and slots == 1:
+        var free = 1 if Self._needs_free_slot() else 0
+        if free == 1 and gs.value().fixed and slots == 1:
             var which = String("the workers with no group")
             if group != "":
                 which = String("the workers of group ", group)
@@ -941,7 +958,7 @@ struct FlowRun[*Ops: OpLike](Movable):
                 " need a free slot; add a worker, or give one more slots",
                 " (DISTA_WORKER_SLOTS)",
             )
-        self._cap = max(1, min(Self.Ops[0].BUDGET, slots - 1))
+        self._cap = max(1, min(Self.Ops[0].BUDGET, slots - free))
 
     def _room(self, op: Int) -> Int:
         """How many more batches operator `op` may be given."""
