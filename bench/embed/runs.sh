@@ -1,6 +1,6 @@
 #!/bin/sh
-# The runs of PR 3 (bench/embed/README.md, "Results so far"), one after
-# another, each through run.py, which appends a row to RESULTS/runs.tsv.
+# The runs of PR 3 (bench/embed/README.md, "How the runs were made"), one
+# after another, each through run.py, which appends a row to RESULTS/runs.tsv.
 #
 #   sh bench/embed/runs.sh sai RESULTS [part...]   # Linux, 16 threads
 #   sh bench/embed/runs.sh mac RESULTS [part...]   # the Mac
