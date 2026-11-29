@@ -187,7 +187,7 @@ def build_command(a, work):
     if a.system in ("flow", "hand"):
         env.update(runlib.pixi_env(ROOT, "data"))
         exe = f"shuffle-flow-{a.parts}" if a.system == "flow" else "shuffle"
-        cmd = [os.path.join(ROOT, "build", exe)]
+        cmd = [os.path.abspath(a.exe) if a.exe else os.path.join(ROOT, "build", exe)]
         env["DISTA_WORKER_SLOTS"] = str(a.slots)
         env["DISTA_STORE_DIR"] = store_dir(work)
         env["DISTA_SPILL_DIR"] = os.path.join(work, "spill")
@@ -235,6 +235,7 @@ def main():
     p.add_argument("--mode", default="distributed", help="TAXI_MODE")
     p.add_argument("--store-bytes", type=int, default=0, help="DISTA_STORE_BYTES")
     p.add_argument("--timeline", default="", help="TAXI_TIMELINE (dista)")
+    p.add_argument("--exe", default="", help="another build of the dista program")
     p.add_argument("--reference", default="", help="one process's answer, to check against")
     p.add_argument("--identical-to", default="", help="an answer this one must equal as text")
     p.add_argument("--save-answer", default="", help="write this run's answer lines here")

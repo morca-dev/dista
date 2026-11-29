@@ -149,9 +149,13 @@ comptime STREAMS = 64
 decide. A flow's read leaves one slot of its workers for the tasks after
 it (`dista.flow.Read`): with one slot per worker, three of four workers
 read at a time."""
+comptime SPLITS = get_defined_int["SHUFFLE_SPLITS", 4]()
+"""The `Partition`'s budget: its tasks in flight and the read inputs
+waiting for one, `-D SHUFFLE_SPLITS=<n>` when building (default 4, the
+operator's). While it is full the read opens no stream."""
 comptime ZoneHours = Flow[
     Read[ScanGroups, STREAMS],
-    Partition[SplitZones, PARTS],
+    Partition[SplitZones, PARTS, SPLITS],
     Reduce[MergeZones],
 ]
 

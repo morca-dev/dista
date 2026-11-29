@@ -17,6 +17,8 @@
 #   timeline  the flow and the hand-written version again at PARTS 16 with
 #             TAXI_TIMELINE, summarised by timeline.py into
 #             RESULTS/timelines-TAG.tsv
+#   checkflow the flow's part of `check` alone, with the hand-written
+#             answers `check` kept
 #   small     the flow at PARTS 16 on 8 workers with DISTA_STORE_BYTES at
 #             SMALL_STORE (default 5000000, a quarter of a worker's share
 #             of the pieces), so most pieces spill
@@ -43,6 +45,8 @@ quiet() {
         i=$((i + 1))
     done
 }
+# FLOW_EXE: another build of the flow, build/shuffle-flow-<PARTS>-$FLOW_EXE.
+flow_exe() { [ -n "${FLOW_EXE:-}" ] && [ "$1" = flow ] && echo "--exe=build/shuffle-flow-$2-$FLOW_EXE"; }
 run() {
     quiet
     echo "== $(date +%T) load $(cut -d' ' -f1-3 /proc/loadavg): $*"
@@ -60,16 +64,21 @@ for part in $parts; do
             run --system=hand --parts=$p --workers=8 --mode=both --passes=1 \
                 --reference="$ref" --save-answer="$results/answer-hand-$p.txt" --tag=check
             run --system=flow --parts=$p --workers=8 --mode=both --passes=1 \
-                --reference="$ref" $(same flow $p) --tag=check
+                --reference="$ref" $(same flow $p) $(flow_exe flow $p) --tag="check-$tag"
             run --system=ray --parts=$p --workers=8 --mode=both --passes=1 \
                 --reference="$ref" --tag=check
+        done ;;
+    checkflow)
+        for p in 16 64; do
+            run --system=flow --parts=$p --workers=8 --mode=both --passes=1 \
+                --reference="$ref" $(same flow $p) $(flow_exe flow $p) --tag="check-$tag"
         done ;;
     speed)
         for w in ${WORKERS:-8 16}; do
             for p in 16 64; do
                 for s in ${SYSTEMS:-flow hand ray}; do
                     run --system=$s --parts=$p --workers=$w --passes=3 \
-                        --reference="$ref" $(same $s $p) --tag="$tag"
+                        --reference="$ref" $(same $s $p) $(flow_exe $s $p) --tag="$tag"
                 done
             done
         done ;;
@@ -77,12 +86,13 @@ for part in $parts; do
         for w in ${WORKERS:-8 16}; do
             for s in flow hand; do
                 run --system=$s --parts=16 --workers=$w --passes=3 --reference="$ref" \
-                    $(same $s 16) --timeline="$PWD/$tl/$tag-$s-W$w.json" --tag="timeline-$tag"
+                    $(same $s 16) $(flow_exe $s 16) --timeline="$PWD/$tl/$tag-$s-W$w.json" --tag="timeline-$tag"
             done
         done
         "$py" bench/shuffle/timeline.py "$tl"/$tag-*.json > "$results/timelines-$tag.tsv" ;;
     small)
         run --system=flow --parts=16 --workers=8 --passes=3 --reference="$ref" $(same flow 16) \
+            $(flow_exe flow 16) \
             --store-bytes="${SMALL_STORE:-5000000}" --tag="small-store-$tag" ;;
     esac
 done
