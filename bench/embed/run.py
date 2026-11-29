@@ -35,7 +35,6 @@ import datetime
 import glob
 import json
 import os
-import platform
 import re
 import resource
 import shlex
@@ -46,120 +45,23 @@ import sys
 import threading
 import time
 
-LINUX = sys.platform.startswith("linux")
-TICK = os.sysconf("SC_CLK_TCK") if LINUX else 100
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import runlib  # noqa: E402
+from runlib import LINUX, leftovers, machine  # noqa: E402
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+_proc_table, _tree = runlib.proc_table, runlib.tree
 
 
-# ---------------------------------------------------------------- processes
-
-
-def _proc_table():
-    """{pid: (ppid, cpu seconds, name, start)} of every process."""
-    out = {}
-    if LINUX:
-        for d in os.listdir("/proc"):
-            if not d.isdigit():
-                continue
-            try:
-                with open(f"/proc/{d}/stat") as f:
-                    s = f.read()
-            except OSError:
-                continue
-            name = s[s.index("(") + 1 : s.rindex(")")]
-            f = s[s.rindex(")") + 2 :].split()
-            # After the name: state ppid ... utime(14) stime(15) ... starttime(22).
-            out[int(d)] = (int(f[1]), (int(f[11]) + int(f[12])) / TICK, name, f[19])
-        return out
-    ps = subprocess.run(
-        ["ps", "-A", "-o", "pid=,ppid=,time=,lstart=,comm="],
-        capture_output=True,
-        text=True,
-    ).stdout
-    for line in ps.splitlines():
-        p = line.split(None, 8)
-        if len(p) < 9:
-            continue
-        out[int(p[0])] = (int(p[1]), _ps_time(p[2]), p[8], " ".join(p[3:8]))
-    return out
-
-
-def _ps_time(t):
-    """`ps`'s `time`, [dd-][hh:]mm:ss.ss, in seconds."""
-    days = 0
-    if "-" in t:
-        d, t = t.split("-", 1)
-        days = int(d)
-    secs = 0.0
-    for part in t.split(":"):
-        secs = secs * 60 + float(part)
-    return days * 86400 + secs
-
-
-def _tree(table, root):
-    """`root` and its descendants in `table`."""
-    kids = {}
-    for pid, (ppid, *_rest) in table.items():
-        kids.setdefault(ppid, []).append(pid)
-    out, todo = [], [root]
-    while todo:
-        p = todo.pop()
-        if p in table:
-            out.append(p)
-            todo.extend(kids.get(p, []))
-    return out
-
-
-def _mem_mb(pids):
-    """{pid: MB}: PSS on Linux, RSS on macOS."""
-    out = {}
-    if LINUX:
-        for p in pids:
-            try:
-                with open(f"/proc/{p}/smaps_rollup") as f:
-                    for line in f:
-                        if line.startswith("Pss:"):
-                            out[p] = int(line.split()[1]) * 1024 / 1e6
-                            break
-            except OSError:
-                pass
-        return out
-    if not pids:
-        return out
-    ps = subprocess.run(
-        ["ps", "-o", "pid=,rss=", "-p", ",".join(map(str, pids))],
-        capture_output=True,
-        text=True,
-    ).stdout
-    for line in ps.splitlines():
-        p = line.split()
-        if len(p) == 2:
-            out[int(p[0])] = int(p[1]) * 1024 / 1e6
-    return out
-
-
-class Sampler(threading.Thread):
-    """Samples the job's process tree about once a second until `stop`."""
-
-    def __init__(self, root, t0):
-        super().__init__(daemon=True)
-        self.root, self.t0 = root, t0
-        self.done = threading.Event()
-        self.peak_sum = 0.0
-        self.peak_at = 0.0
-        self.samples = 0
-        self.procs = {}  # pid -> dict(name, start, first, last, peak, cpu, ...)
-        self.series = []  # (t, sum MB, processes)
+class Sampler(runlib.Sampler):
+    """runlib's, once a second, also asking dista's head for its retries."""
 
     metrics_port = 0
     retried = None
 
-    def run(self):
-        while not self.done.is_set():
-            self.sample()
-            if self.metrics_port:
-                self.ask_metrics()
-            self.done.wait(1.0)
+    def tick(self):
+        if self.metrics_port:
+            self.ask_metrics()
 
     def ask_metrics(self):
         """dista's head: `dista_tasks_retried_total`, the tasks sent again
@@ -176,113 +78,24 @@ class Sampler(threading.Thread):
         if m:
             self.retried = int(m[1])
 
-    def sample(self):
-        table = _proc_table()
-        pids = _tree(table, self.root)
-        mem = _mem_mb(pids)
-        t = time.monotonic() - self.t0
-        total = 0.0
-        for p in pids:
-            ppid, cpu, name, start = table[p]
-            m = mem.get(p)
-            r = self.procs.get(p)
-            if r is None or r["start"] != start:
-                r = self.procs[p] = dict(
-                    pid=p, ppid=ppid, name=name, start=start, first=None,
-                    first_t=None, last=0.0, last_t=t, peak=0.0, cpu=0.0,
-                )
-            r["name"] = name
-            r["cpu"] = max(r["cpu"], cpu)
-            if m is not None:
-                total += m
-                if r["first"] is None:
-                    r["first"], r["first_t"] = m, t
-                r["last"], r["last_t"] = m, t
-                r["peak"] = max(r["peak"], m)
-        self.samples += 1
-        self.series.append((round(t, 1), round(total, 1), len(pids)))
-        if total > self.peak_sum:
-            self.peak_sum, self.peak_at = total, t
-
-    def stop(self):
-        self.done.set()
-        self.join()
-
-
-def leftovers(procs):
-    """The sampled processes still alive (the same pid and start)."""
-    table = _proc_table()
-    return [
-        r for r in procs.values()
-        if r["pid"] in table and table[r["pid"]][3] == r["start"]
-    ]
-
-
-# ---------------------------------------------------------------- environments
-
-
-_envs = {}
-
 
 def pixi_env(name):
     """The environment `pixi run -e name` gives a command."""
-    if name not in _envs:
-        raw = subprocess.run(
-            ["pixi", "run", "-e", name, "--", "env", "-0"],
-            cwd=ROOT, capture_output=True, check=True,
-        ).stdout.decode()
-        env = {}
-        for item in raw.split("\0"):
-            if "=" in item:
-                k, v = item.split("=", 1)
-                env[k] = v
-        _envs[name] = env
-    return dict(_envs[name])
+    return runlib.pixi_env(ROOT, name)
 
 
 def versions():
-    out = []
-    for env, names in (
+    return runlib.pixi_versions(ROOT, (
         ("embed", ("mojo-compiler", "max-core", "encoder-mojo")),
         ("ray", ("python", "ray-data", "ray-core", "pytorch", "sentence-transformers",
                  "transformers", "libblas", "numpy", "pyarrow")),
-    ):
-        listing = subprocess.run(
-            ["pixi", "list", "-e", env], cwd=ROOT, capture_output=True, text=True
-        ).stdout
-        for line in listing.splitlines():
-            p = line.split()
-            if p and p[0] in names:
-                out.append(f"{env}: {p[0]} {p[1]} {p[2] if len(p) > 2 else ''}".strip())
-    return out
-
-
-def machine():
-    if LINUX:
-        cpu = subprocess.run(["lscpu"], capture_output=True, text=True).stdout
-        model = re.search(r"Model name:\s*(.*)", cpu).group(1)
-        mem = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
-    else:
-        model = subprocess.run(
-            ["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True
-        ).stdout.strip()
-        mem = int(subprocess.run(
-            ["sysctl", "-n", "hw.memsize"], capture_output=True, text=True
-        ).stdout) / 2**30
-    return f"{model}, {os.cpu_count()} logical CPUs, {mem:.0f} GiB, {platform.platform()}"
+    ))
 
 
 def commit():
-    head = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True
-    ).stdout.strip()
-    dirty = subprocess.run(
-        ["git", "status", "--porcelain", "--", "bench/embed/embed.mojo",
-         "bench/embed/embed_ray.py", "bench/embed/corpus.mojo", "bench/embed/run.py",
-         "pixi.toml", "pixi.lock"],
-        cwd=ROOT, capture_output=True, text=True,
-    ).stdout.strip()
-    return head + ("+dirty" if dirty else "")
+    return runlib.commit(ROOT, [
+        "bench/embed/embed.mojo", "bench/embed/embed_ray.py", "bench/embed/corpus.mojo",
+        "bench/embed/run.py", "bench/runlib.py", "pixi.toml", "pixi.lock"])
 
 
 # ---------------------------------------------------------------- the check
@@ -569,16 +382,8 @@ def main():
     roles = r.get("roles", {})
     if a.system == "dista" and a.mode == "run":
         roles.setdefault(proc.pid, "driver")
-    with open(procs_path, "w") as f:
-        f.write("pid\tppid\tname\trole\tcpu_s\tpeak_mb\tfirst_mb\tfirst_t\tlast_mb\tlast_t\n")
-        for x in sorted(sampler.procs.values(), key=lambda x: x["pid"]):
-            f.write(f"{x['pid']}\t{x['ppid']}\t{x['name']}\t{roles.get(x['pid'], '')}"
-                    f"\t{x['cpu']:.1f}\t{x['peak']:.1f}\t{x['first'] or 0:.1f}"
-                    f"\t{x['first_t'] or 0:.0f}\t{x['last']:.1f}\t{x['last_t']:.0f}\n")
-    with open(os.path.join(results, "logs", rid + ".series.tsv"), "w") as f:
-        f.write("t_s\tsum_mb\tprocesses\n")
-        for t, m, n in sampler.series:
-            f.write(f"{t}\t{m}\t{n}\n")
+    sampler.write_procs(procs_path, roles)
+    sampler.write_series(os.path.join(results, "logs", rid + ".series.tsv"))
     head = ""
     for x in sampler.procs.values():
         if roles.get(x["pid"]) == "head" and x["first"] is not None:
@@ -610,20 +415,7 @@ def main():
                   if k in env),
     )
     tsv = os.path.join(results, "runs.tsv")
-    rows, cols = [], list(row)
-    if os.path.exists(tsv):
-        with open(tsv) as f:
-            lines = f.read().splitlines()
-        head = lines[0].split("\t")
-        rows = [dict(zip(head, line.split("\t"))) for line in lines[1:]]
-        # A column added since: every row gets it, empty where it wasn't kept.
-        cols = head + [c for c in row if c not in head]
-    rows.append({k: str(v).replace("\t", " ") for k, v in row.items()})
-    with open(tsv + ".tmp", "w") as f:
-        f.write("\t".join(cols) + "\n")
-        for x in rows:
-            f.write("\t".join(x.get(c, "") for c in cols) + "\n")
-    os.replace(tsv + ".tmp", tsv)
+    runlib.append_row(tsv, row)
     print(json.dumps({k: row[k] for k in (
         "id", "exit", "rate", "secs", "cpu_cores", "peak_mb", "reruns", "tasks_retried", "kill",
         "check", "groups", "head_mb", "head_objects_max", "leftover", "load_before")}))

@@ -9,6 +9,7 @@ dying on every attempt fails the flow after its retries; and `partition_of`
 is the stable hash it says it is. tests/flow_loss.sh kills workers holding
 pieces, before the barrier and after it."""
 
+from std.ffi import c_uint, external_call
 from std.os import getenv, makedirs, setenv, unsetenv
 from std.os.path import exists
 from std.testing import TestSuite, assert_equal, assert_true
@@ -248,6 +249,10 @@ comptime Direct = Flow[
     Read[NoRows], Partition[SplitRows, PARTS], Reduce[ReduceRows]
 ]
 """The `Partition` right after the read."""
+comptime Straight = Flow[
+    Read[RowsOf], Partition[SplitRows, PARTS], Reduce[ReduceRows]
+]
+"""The `Partition` right after a read that has batches."""
 comptime Pieces = Flow[
     Read[RowsTimesParts], Partition[SplitByMod, PARTS], Reduce[CountPieces]
 ]
@@ -423,6 +428,20 @@ def test_a_partition_no_key_reaches_runs_once_on_empty_pieces() raises:
             assert_equal(s[2], 0)
     for j in range(PARTS):
         assert_equal(count[j], 1)
+    _assert_empty(rt)
+
+
+def test_a_partition_right_after_the_read_runs_on_one_slot() raises:
+    """One worker of one slot: a read that feeds its `Partition` needs no
+    free slot, since a partition task starts only once its input's stream
+    has ended, so its one stream may take the only slot, and the flow
+    finishes exact. With a `Map` after the read it would raise
+    (tests/test_flow.mojo)."""
+    var rt = RT(workers=1)
+    _ = external_call["alarm", c_uint](c_uint(120))
+    var got = Straight.run(rt, _inputs(3))
+    _ = external_call["alarm", c_uint](c_uint(0))
+    _assert_exact(got, _want(_inputs(3)), False)
     _assert_empty(rt)
 
 

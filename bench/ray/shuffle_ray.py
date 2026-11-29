@@ -17,6 +17,8 @@ runs over the whole table in this process, and the answers must agree.
                       `TIME zone_hours <pass> <ms>`
     TAXI_MODE         `both` (default), `distributed` or `local`
     RAY_ADDRESS       the cluster; unset = a local Ray started here
+    SHUFFLE_WORKERS   a local Ray's CPUs, so tasks run at once (default:
+                      one per core); ignored with RAY_ADDRESS
 """
 
 import os
@@ -220,7 +222,11 @@ def main():
               f" | distributed - , one process {ms:.0f} ms")
         print(f"PASS ray shuffle: zone_hours in one process, {ms:.0f} ms")
         return
-    ray.init(address=os.environ.get("RAY_ADDRESS"), logging_level="warning")
+    address = os.environ.get("RAY_ADDRESS")
+    workers = os.environ.get("SHUFFLE_WORKERS")
+    # A local Ray's CPUs, so its worker processes match dista's workers.
+    cpus = int(workers) if workers and not address else None
+    ray.init(address=address, num_cpus=cpus, logging_level="warning")
     r = int(os.environ.get("SHUFFLE_REDUCERS", "16"))
     passes = int(os.environ.get("TAXI_PASSES", "1"))
     t0 = time.monotonic()

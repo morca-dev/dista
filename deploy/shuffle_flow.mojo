@@ -146,12 +146,17 @@ comptime SplitZones = TaskMany[Seq[Groups], Groups, split_zones]
 comptime MergeZones = TaskWith[Int, Groups, Answer, merge_zones]
 comptime STREAMS = 64
 """Files read at once, at most: more than the workers' slots, so the slots
-decide. A flow's read leaves one slot of its workers for the tasks after
-it (`dista.flow.Read`): with one slot per worker, three of four workers
-read at a time."""
+decide. The read's next operator is the `Partition`, so its streams may
+take every slot (`dista.flow.FlowRun._needs_free_slot`)."""
+comptime SPLITS = get_defined_int["SHUFFLE_SPLITS", 64]()
+"""The `Partition`'s budget: its tasks in flight and the read inputs
+waiting for one, `-D SHUFFLE_SPLITS=<n>` when building. While it is full
+the read opens no stream, so the operator's default of 4 left slots idle
+once a wave of streams ended together (bench/shuffle/README.md, "Results");
+64, like `STREAMS`, lets the slots decide."""
 comptime ZoneHours = Flow[
     Read[ScanGroups, STREAMS],
-    Partition[SplitZones, PARTS],
+    Partition[SplitZones, PARTS, SPLITS],
     Reduce[MergeZones],
 ]
 
@@ -255,7 +260,7 @@ def main() raises:
         )
         print("PASS shuffle flow: zone_hours in one process,", local[1], "ms")
         return
-    var rt = RT(workers=4)
+    var rt = RT(workers=Int(getenv("SHUFFLE_WORKERS", "4")))
     var reading = table.for_reading().to_json()
     var passes = Int(getenv("TAXI_PASSES", "1"))
     var t0 = Int(perf_counter_ns())
