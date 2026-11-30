@@ -1,0 +1,65 @@
+[
+ {
+  "host": "dista-shuffle-w1",
+  "pss_peak_mb": 1658.8,
+  "shm_peak_mb": 103.4,
+  "used_peak_mb": 1756.0,
+  "processes": 4,
+  "exited_early": 0,
+  "killed": 4,
+  "leftover": 0,
+  "dirs_left": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "log_tail": "dista worker: draining\ndista worker: draining\ndista worker: draining\ndista worker: draining\ndista worker: drained\ndista worker: drained\ndista worker: drained\ndista worker: drained\n"
+ },
+ {
+  "host": "dista-shuffle-w4",
+  "pss_peak_mb": 1666.5,
+  "shm_peak_mb": 106.5,
+  "used_peak_mb": 1790.2,
+  "processes": 4,
+  "exited_early": 0,
+  "killed": 4,
+  "leftover": 0,
+  "dirs_left": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "log_tail": "dista worker: draining\ndista worker: draining\ndista worker: draining\ndista worker: draining\ndista worker: drained\ndista worker: drained\ndista worker: drained\ndista worker: drained\n"
+ },
+ {
+  "host": "dista-shuffle-w3",
+  "pss_peak_mb": 1643.8,
+  "shm_peak_mb": 104.8,
+  "used_peak_mb": 1747.1,
+  "processes": 4,
+  "exited_early": 0,
+  "killed": 4,
+  "leftover": 0,
+  "dirs_left": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "log_tail": "dista worker: draining\ndista worker: draining\ndista worker: draining\ndista worker: draining\ndista worker: drained\ndista worker: drained\ndista worker: drained\ndista worker: drained\n"
+ }
+]

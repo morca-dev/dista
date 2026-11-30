@@ -1,0 +1,67 @@
+tag	config	machines x workers	parts	system	passes_ms	best	median	remote pieces	head pss	worker machines pss	worker machines shm	check
+speed	A3	1x3	16	flow	4621 3985 3676	3676	3985	0/1152	19	1280.2	225.3	passed: one process: passed, largest difference 9.4e-14; answer-hand-1
+speed	A3	1x3	16	hand	3224 2921 2883	2883	2921	0/1152	19	1194.7	160.8	passed: one process: passed, largest difference 9.4e-14; answer-hand-1
+speed	A3	1x3	16	ray	6620 5500 5620	5500	5620		534	1982.4	166.5	passed: one process: passed, largest difference 9.7e-14
+speed	A3	1x3	64	flow	3894 3626 3567	3567	3626	0/4608	20	1256.0	209.8	passed: one process: passed, largest difference 9.9e-14; answer-hand-6
+speed	A3	1x3	64	hand	3285 2962 2919	2919	2962	0/4608	20	1194.3	163.0	passed: one process: passed, largest difference 9.9e-14; answer-hand-6
+speed	A3	1x3	64	ray	7368 6177 6361	6177	6361		639	1951.5	107.3	passed: one process: passed, largest difference 9.8e-14
+speed	A4	1x4	16	flow	3481 3222 3190	3190	3222	0/1152	19	1676.2	221.4	passed: one process: passed, largest difference 9.4e-14; answer-hand-1
+speed	A4	1x4	16	hand	2892 2494 2529	2494	2529	0/1152	19	1584.0	160.8	passed: one process: passed, largest difference 9.4e-14; answer-hand-1
+speed	A4	1x4	16	ray	6894 5656 5550	5550	5656		534	2328.3	166.5	passed: one process: passed, largest difference 9.7e-14
+speed	A4	1x4	64	flow	3632 3192 3155	3155	3192	0/4608	20	1675.1	216.5	passed: one process: passed, largest difference 9.9e-14; answer-hand-6
+speed	A4	1x4	64	hand	3037 2673 2644	2644	2673	0/4608	20	1578.1	163.0	passed: one process: passed, largest difference 9.9e-14; answer-hand-6
+speed	A4	1x4	64	ray	7458 6274 6534	6274	6534		643	2367.8	107.3	passed: one process: passed, largest difference 9.8e-14
+speed	B	3x1	16	flow	3882 3592 3350	3350	3592	773/1152	19	466.0 438.0 458.9	81.3 101.3 94.5	passed: one process: passed, largest difference 9.4e-14; answer-hand-1
+speed	B	3x1	16	hand	2774 2411 2432	2411	2432	767/1152	19	429.1 428.5 399.8	56.5 55.8 52.0	passed: one process: passed, largest difference 9.4e-14; answer-hand-1
+speed	B	3x1	16	ray	4543 3698 3716	3698	3716		537	970.9 1105.2 954.6	75.1 160.4 79.7	passed: one process: passed, largest difference 9.7e-14
+speed	B	3x1	64	flow	3737 3530 3577	3530	3577	3098/4608	20	495.7 442.4 452.2	100.2 90.4 77.8	passed: one process: passed, largest difference 9.9e-14; answer-hand-6
+speed	B	3x1	64	hand	2815 2470 2467	2467	2470	3072/4608	20	427.5 414.2 393.6	57.3 56.7 53.1	passed: one process: passed, largest difference 9.9e-14; answer-hand-6
+speed	B	3x1	64	ray	5228 4790 4678	4678	4790		640	903.6 1027.7 909.1	38.2 102.2 37.6	passed: one process: passed, largest difference 9.8e-14
+speed	C	3x4	16	flow	1617 1363 1193	1193	1363	739/1152	19	1709.2 1629.8 1644.5	93.6 120.5 107.2	passed: one process: passed, largest difference 9.4e-14; answer-hand-1
+speed	C	3x4	16	hand	1365 1021 927	927	1021	768/1152	19	1518.7 1555.5 1551.2	53.0 57.8 49.6	passed: one process: passed, largest difference 9.4e-14; answer-hand-1
+speed	C	3x4	16	ray	3428 2082 1974	1974	2082		539	2271.0 2355.3 2210.8	106.2 118.1 83.1	passed: one process: passed, largest difference 9.7e-14
+speed	C	3x4	64	flow	1530 1308 1179	1179	1308	3020/4608	20	1658.8 1666.5 1643.8	103.4 106.5 104.8	passed: one process: passed, largest difference 9.9e-14; answer-hand-6
+speed	C	3x4	64	hand	1303 996 963	963	996	3056/4593	20	1482.9 1517.2 1546.3	51.2 57.0 57.3	passed: one process: passed, largest difference 9.9e-14; answer-hand-6
+speed	C	3x4	64	ray	3934 2550 2576	2550	2576		650	2275.3 2279.8 2233.0	69.3 70.3 65.7	passed: one process: passed, largest difference 9.8e-14
+speed2	A3	1x3	16	flow	3971 3573 3736	3573	3736	0/1152	19	1264.5	214.1	passed: one process: passed, largest difference 9.4e-14; answer-hand-1
+speed2	A3	1x3	16	hand	3256 2874 2891	2874	2891	0/1152	18	1181.9	160.8	passed: one process: passed, largest difference 9.4e-14; answer-hand-1
+speed2	A3	1x3	16	ray	6436 5424 5426	5424	5426		534	1945.9	167.1	passed: one process: passed, largest difference 9.7e-14
+speed2	A3	1x3	64	flow	4037 3653 3622	3622	3653	0/4608	20	1288.8	232.2	passed: one process: passed, largest difference 9.9e-14; answer-hand-6
+speed2	A3	1x3	64	hand	3304 2918 2932	2918	2932	0/4608	20	1195.0	163.0	passed: one process: passed, largest difference 9.9e-14; answer-hand-6
+speed2	A3	1x3	64	ray	7478 6488 6498	6488	6498		640	1929.9	107.7	passed: one process: passed, largest difference 9.8e-14
+speed2	A4	1x4	16	flow	3593 3128 3079	3079	3128	0/1152	19	1630.9	218.6	passed: one process: passed, largest difference 9.4e-14; answer-hand-1
+speed2	A4	1x4	16	hand	2902 2435 2514	2435	2514	0/1152	19	1550.1	160.8	passed: one process: passed, largest difference 9.4e-14; answer-hand-1
+speed2	A4	1x4	16	ray	6451 5387 5188	5188	5387		534	2354.5	166.5	passed: one process: passed, largest difference 9.7e-14
+speed2	A4	1x4	64	flow	3560 3120 3176	3120	3176	0/4608	20	1655.4	212.8	passed: one process: passed, largest difference 9.9e-14; answer-hand-6
+speed2	A4	1x4	64	hand	2957 2628 2598	2598	2628	0/4608	20	1566.0	163.0	passed: one process: passed, largest difference 9.9e-14; answer-hand-6
+speed2	A4	1x4	64	ray	7773 6251 6349	6251	6349		641	2381.9	107.3	passed: one process: passed, largest difference 9.8e-14
+speed2	B	3x1	16	flow	3796 3505 3534	3505	3534	757/1152	19	476.2 436.6 411.0	99.2 83.5 82.3	passed: one process: passed, largest difference 9.4e-14; answer-hand-1
+speed2	B	3x1	16	hand	2763 2414 2401	2401	2414	768/1152	19	425.3 432.7 391.2	56.5 55.5 55.2	passed: one process: passed, largest difference 9.4e-14; answer-hand-1
+speed2	B	3x1	16	ray	4498 3811 3808	3808	3811		537	976.8 1052.5 969.5	72.2 154.7 79.3	passed: one process: passed, largest difference 9.7e-14
+speed2	B	3x1	64	flow	3888 3528 3564	3528	3564	3069/4608	20	465.9 444.6 438.9	92.6 93.1 90.8	passed: one process: passed, largest difference 9.9e-14; answer-hand-6
+speed2	B	3x1	64	hand	2852 2496 2472	2472	2496	3072/4608	20	424.9 456.2 390.3	57.3 57.9 52.9	passed: one process: passed, largest difference 9.9e-14; answer-hand-6
+speed2	B	3x1	64	ray	5285 4490 4439	4439	4490		646	909.8 1053.8 892.1	39.5 104.2 38.7	passed: one process: passed, largest difference 9.8e-14
+speed2	C	3x4	16	flow	1545 1273 1355	1273	1355	753/1152	19	1700.8 1644.4 1596.3	99.2 113.4 113.9	passed: one process: passed, largest difference 9.4e-14; answer-hand-1
+speed2	C	3x4	16	hand	1276 1003 1012	1003	1012	768/1152	19	1516.7 1587.3 1481.5	53.0 57.8 49.6	passed: one process: passed, largest difference 9.4e-14; answer-hand-1
+speed2	C	3x4	16	ray	3431 2076 2064	2064	2076		538	2273.4 2353.3 2290.4	114.6 119.1 96.8	passed: one process: passed, largest difference 9.7e-14
+speed2	C	3x4	64	flow	1568 1315 1276	1276	1315	3041/4608	20	1668.4 1649.7 1674.4	107.4 105.2 121.4	passed: one process: passed, largest difference 9.9e-14; answer-hand-6
+speed2	C	3x4	64	hand	1321 978 916	916	978	3072/4608	20	1490.2 1539.0 1512.5	53.7 58.6 56.3	passed: one process: passed, largest difference 9.9e-14; answer-hand-6
+speed2	C	3x4	64	ray	3771 2477 2414	2414	2477		653	2241.5 2259.5 2293.1	68.2 67.6 49.8	passed: one process: passed, largest difference 9.8e-14
+
+tag	config	parts	flow/hand median	flow/hand best	flow/ray median	flow/ray best
+speed	A3	16	1.36	1.28	0.71	0.67
+speed	A3	64	1.22	1.22	0.57	0.58
+speed	A4	16	1.27	1.28	0.57	0.57
+speed	A4	64	1.19	1.19	0.49	0.50
+speed	B	16	1.48	1.39	0.97	0.91
+speed	B	64	1.45	1.43	0.75	0.75
+speed	C	16	1.33	1.29	0.65	0.60
+speed	C	64	1.31	1.22	0.51	0.46
+speed2	A3	16	1.29	1.24	0.69	0.66
+speed2	A3	64	1.25	1.24	0.56	0.56
+speed2	A4	16	1.24	1.26	0.58	0.59
+speed2	A4	64	1.21	1.20	0.50	0.50
+speed2	B	16	1.46	1.46	0.93	0.92
+speed2	B	64	1.43	1.43	0.79	0.79
+speed2	C	16	1.34	1.27	0.65	0.62
+speed2	C	64	1.34	1.39	0.53	0.53

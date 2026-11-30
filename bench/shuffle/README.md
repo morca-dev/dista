@@ -62,6 +62,7 @@ tests/kind_taxi.sh                                   # dista on kind: the taxi q
 RAY_SCRIPT=shuffle_ray.py bench/ray/run_kind.sh      # Ray on kind
 JOB=shuffle bench/cloud/bench matrix                 # both on AWS, 3, 6 and 12 nodes
 JOB=shuffle bench/cloud/bench local                  # both in one process on AWS
+HOSTS=... HEAD_IP=... sh bench/shuffle/cluster.sh R  # all three across machines over ssh ("Results across machines")
 ```
 
 Both give the same answer on the local table: 589,165 groups, 76,833,462 trips, the same top 10, and sums equal to about 1e-15. There's no Rust version: its reference has no way for workers to fetch from each other, and a shuffle through the driver wouldn't measure the same thing.
@@ -150,3 +151,76 @@ Each is exact, and bit-identical to the hand-written version. The store stays un
 - One machine only: no run across hosts or on a cluster. Pieces are mapped on the same host. Across hosts a reducer fetches each of its pieces from the worker that made it: on AWS's table (416 files) that is about 416 small fetches per reducer, which PR 3 flagged and this gate doesn't measure.
 - The 64-partition runs make 1,536 pieces; the AWS size's 39,936 aren't tried.
 - A flow with a budget of 64 holds at most every file's items at once: here the store's peak grew from 230 to 263 MB at 8 workers; on a larger table it would be bounded by the read's streams plus the budget, in files.
+
+## Results across machines: Hetzner Cloud (2026-11-29)
+
+Everything above ran on one machine, where a reducer maps its pieces from the node store. Here the same three programs ran on separate servers in one Hetzner Cloud location (hel1) on one private network, so a reducer fetches each piece made on another machine from the worker that made it, over TCP. The question was whether the flow keeps its standing against the hand-written shuffle and Ray when that happens, and whether the answers stay exact. Every row is in [results/2026-11-29-hetzner/runs.tsv](results/2026-11-29-hetzner/runs.tsv), each run's driver output, head log, per-machine report and dista timeline in `logs/`, the servers and versions in `meta.txt`. `python bench/shuffle/summarize.py results/2026-11-29-hetzner/runs.tsv` prints the tables below from it, and `python bench/shuffle/waits.py results/2026-11-29-hetzner` the task waits.
+
+**The machines.** Three worker machines of type ccx23 (4 dedicated vCPUs, AMD EPYC Milan, 16 GB) and a head machine of type cpx32 (4 shared vCPUs, 8 GB), which ran the dista head or Ray's head and the driver. The plan was four ccx23 worker machines and a fifth for the head, but the project's limit of 12 dedicated cores allowed three, so the head runs on a shared-vCPU type and the configurations have three worker machines instead of four. Between worker machines a ping took 0.53 ms on average and one TCP stream carried 6.7 Gbit/s.
+
+**The configurations**, each for the flow, the hand-written shuffle and Ray, at PARTS 16 and 64, one slot per worker (for Ray, one CPU per worker), 3 passes in one process:
+
+- **A3**: 3 workers on one worker machine, the same-hardware baseline for B, with no fetches between machines;
+- **A4**: 4 workers on one worker machine, the baseline for C's four per machine;
+- **B**: 3 workers, one on each worker machine;
+- **C**: 12 workers, four on each worker machine.
+
+The whole set ran twice, one repeat after the other (tags `speed` and `speed2`), and the tables give both.
+
+**Time**, in ms, the median of the three passes, first repeat / second repeat, and the flow's median as a fraction of the others':
+
+| Config | PARTS | flow | hand-written | Ray | flow / hand-written | flow / Ray |
+|---|---|---|---|---|---|---|
+| A3 (1 × 3) | 16 | 3985 / 3736 | 2921 / 2891 | 5620 / 5426 | 1.36 / 1.29 | 0.71 / 0.69 |
+| A3 (1 × 3) | 64 | 3626 / 3653 | 2962 / 2932 | 6361 / 6498 | 1.22 / 1.25 | 0.57 / 0.56 |
+| A4 (1 × 4) | 16 | 3222 / 3128 | 2529 / 2514 | 5656 / 5387 | 1.27 / 1.24 | 0.57 / 0.58 |
+| A4 (1 × 4) | 64 | 3192 / 3176 | 2673 / 2628 | 6534 / 6349 | 1.19 / 1.21 | 0.49 / 0.50 |
+| B (3 × 1) | 16 | 3592 / 3534 | 2432 / 2414 | 3716 / 3811 | 1.48 / 1.46 | 0.97 / 0.93 |
+| B (3 × 1) | 64 | 3577 / 3564 | 2470 / 2496 | 4790 / 4490 | 1.45 / 1.43 | 0.75 / 0.79 |
+| C (3 × 4) | 16 | 1363 / 1355 | 1021 / 1012 | 2082 / 2076 | 1.33 / 1.34 | 0.65 / 0.65 |
+| C (3 × 4) | 64 | 1308 / 1315 | 996 / 978 | 2576 / 2477 | 1.31 / 1.34 | 0.51 / 0.53 |
+
+**Pieces read from another machine**, from the timelines (a reducer reads one piece from every partition task, or map task by hand, and a worker's machine is its address), summed over a run's three passes: in B, 773 and 757 of the flow's 1,152 pieces at PARTS 16, 3,098 and 3,069 of 4,608 at PARTS 64; in C, 739 and 753 of 1,152, and 3,020 and 3,041 of 4,608. The hand-written shuffle's are the same share, 767 to 768 of 1,152 and 3,056 to 3,072 of about 4,608. That is two thirds, as three machines would give. The bytes that crossed were not measured: the flow's stats give each partition's bytes (about 166 MB a pass in all) but not each piece's, so two thirds of that, about 110 MB a pass, is an estimate, not a measurement.
+
+**Peak memory**, in MB, the largest sum of PSS over the processes started on a machine, both repeats: on a worker machine in A3, the flow 1,265 to 1,280, the hand-written shuffle 1,182 to 1,195, Ray 1,946 to 1,982; in B, per machine, the flow 411 to 476, the hand-written shuffle 390 to 456, Ray 892 to 1,105; in C, per machine, the flow 1,596 to 1,709, the hand-written shuffle 1,482 to 1,587, Ray 2,211 to 2,355. On the head machine the dista head and driver took 19 to 21 MB, Ray's head and driver 534 to 653 MB. The node store's peak in `/dev/shm` on a worker machine was 78 to 121 MB for the flow and 50 to 59 MB for the hand-written shuffle in B and C.
+
+### What passed
+
+| Check | Verdict |
+|---|---|
+| Every answer exact | **Passed.** All 48 speed runs and the 4 check runs exited 0. Every run's `ANSWER` and `TOP` lines are within 1e-9 of one process's on the head machine (largest difference 9.4e-14 at PARTS 16 and 9.9e-14 at 64 for dista, 9.7e-14 and 9.8e-14 for Ray), and every flow run's and hand-written run's lines are the check run's hand-written answer to the last bit, at both partition counts and in every configuration. The check runs (`TAXI_MODE=both`, configuration B) also printed `DIFF ... against the hand-written shuffle : largest relative difference 0.0 ; bit-identical`. |
+| The flow within 15% of the hand-written time | **Failed** everywhere, and worse across machines. On one machine the flow's median is 1.19 to 1.36 times the hand-written shuffle's, as on sai (1.21 to 1.25). With one worker on each machine (B) it is 1.43 to 1.48 times, and with four on each (C) 1.31 to 1.34 times. |
+| No slower than Ray | **Passed**, narrowly in B. The flow takes 0.49 to 0.71 of Ray's median time on one machine, 0.51 to 0.65 in C, and 0.75 to 0.97 in B. Ray gains most from spreading out: from A3 to B it goes from 5.4–6.5 s to 3.7–4.8 s, the hand-written shuffle from 2.9 s to 2.4 s, the flow only from 3.6–4.0 s to 3.5–3.6 s. |
+| Clean runs | **Passed.** No worker exited early, every worker joined before the driver started, and no process, store file or spill file was left on any machine after any run. |
+
+### Where the flow loses time across machines
+
+The timelines (`waits.py`, per pass, summed over a run's tasks, both repeats) separate a task's running time from its wait for its inputs, which is mostly fetching them:
+
+| Config | PARTS | flow streams running | hand-written map tasks running | flow partition tasks waiting | flow reducers waiting | hand-written reducers waiting |
+|---|---|---|---|---|---|---|
+| A3 | 16 | 9955 / 9469 | 8315 / 8254 | 3494 / 2369 | 99 / 91 | 85 / 94 |
+| B | 16 | 7627 / 7641 | 7056 / 7040 | 9173 / 8855 | 349 / 448 | 414 / 400 |
+| B | 64 | 7652 / 7697 | 7047 / 7151 | 9344 / 9503 | 482 / 511 | 586 / 551 |
+| C | 16 | 11824 / 11950 | 10543 / 10680 | 4275 / 4551 | 988 / 933 | 1111 / 988 |
+
+- **The reducers' fetches across machines cost the flow no more than the hand-written shuffle.** The flow's reducers wait 350 to 510 ms a pass in B and 890 to 990 ms in C, against about 90 ms on one machine; the hand-written reducers wait 400 to 590 ms in B and 990 to 1,520 ms in C. Keeping the pieces on the worker that made them works as intended across machines.
+- **The flow's partition tasks wait three to four times as long in B as on one machine**: 8.9 to 9.5 s a pass summed over 24 tasks, about 370 to 400 ms each, against 1.9 to 3.5 s on one machine. A partition task's inputs are its file's items, 14.7 MB on average. The likely cause, inferred and not verified (the timeline doesn't say which file a task took), is placement: the head prefers the machine holding most of a task's input bytes only while that machine has a free worker, and in B each machine's one slot is already running its next stream when a file's stream ends, so the partition task runs on another machine and fetches the items over the network. In C, with four slots per machine, the wait is 4.3 to 4.6 s, between the two.
+- **The streams still take more slot time than the hand-written map tasks**, 8% more in B and 12% in C (15% to 20% in A3), as on sai, where it was 10% to 13%.
+
+### How the runs were made
+
+- [cluster.sh](cluster.sh) ran them on the head machine one after another (`HOSTS=10.88.1.1,10.88.1.2,10.88.1.3 HEAD_IP=10.88.1.4 sh bench/shuffle/cluster.sh RESULTS`, then `TAG=speed2 ... cluster.sh RESULTS speed`), each through [cluster.py](cluster.py), which starts the head (the program itself with `DISTA_ROLE=head`, or `ray start --head`) and, over ssh on the private network, the workers (`DISTA_ROLE=worker` with `DISTA_HEAD`, or `ray start --address`); waits until the head's `dista_workers` metric, or Ray's CPUs, reach the run's total; runs the driver; then stops everything and appends one row to `runs.tsv`. On each worker machine the workers run under `cluster.py host`, which samples them and reports their peaks when ssh's stdin closes.
+- Speed runs are `TAXI_MODE=distributed` with `TAXI_TIMELINE` set for dista (the timeline is written after the last pass). Answers are checked as on sai: against one process's answer, made on the head machine by `build/shuffle` with `TAXI_MODE=local`, and the dista runs' against the hand-written check run's as text.
+- Before each run the script waited for the 1-minute load average of every machine to fall below 1; every run started at 0.44 or below on the head machine.
+- The binaries were built on `sai` from 5d163eb with the CI data job's sibling revisions, Mojo 1.3.0.dev2026112605, and copied with their libraries to `/opt/dista` on every server, as `deploy/Dockerfile.taxi` stages them. Ray is the versions of `bench/ray/Dockerfile` in a venv on every server, with `TAXI_THREADS=1` on its workers.
+- The table is the Mac's local table, copied to every server at the path its metadata names; its one-process answer on the head machine agrees with sai's to 1e-9 (different thread counts add in a different order).
+- dista workers take up to 25 s to drain on SIGTERM (`DISTA_DRAIN_SECONDS`), longer than cluster.py's 15 s grace, so after every dista run the agent killed them with SIGKILL, once the driver had finished.
+
+### Not measured
+
+- Four worker machines, as first planned: the project's dedicated-core limit allowed three.
+- The bytes each piece carries across machines, and so the bytes that crossed; only the pieces' count is measured, and the 110 MB a pass is an estimate.
+- Where each partition task ran relative to the stream that made its items, which would confirm or rule out the placement explanation above.
+- Larger tables or more machines: the AWS-sized table (416 files, 39,936 pieces at PARTS 64) was not tried here.
+- The head machine is a shared-vCPU type; its effect on the times was not measured separately, though the dista head and driver used 19 to 21 MB and little CPU.
