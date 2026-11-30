@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-30
+
 ### Added
 
 - **`bench/embed`:** an embedding job as a flow, with its corpus, a stub encoder and a single-process check, in a new `embed` environment (`pixi run -e embed bench-embed`).
