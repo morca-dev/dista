@@ -1,0 +1,13 @@
+cloud: Hetzner Cloud, location hel1 (Helsinki), one private network 10.88.0.0/16 (subnet 10.88.1.0/24, zone eu-central); servers up 2026-11-29 23:15 to 2026-11-30 00:14 UTC
+head and driver: dista-shuffle-head, cpx32 (4 shared vCPU, AMD EPYC-Genoa, 8 GB), 10.88.1.4
+worker machines: dista-shuffle-w1 10.88.1.1, dista-shuffle-w4 10.88.1.2, dista-shuffle-w3 10.88.1.3; each ccx23 (4 dedicated vCPU, AMD EPYC-Milan, 16 GB, 160 GB disk)
+  (the project's dedicated-core limit is 12, so three ccx23 were all it allowed; the head is a shared-vCPU type)
+os: Ubuntu 24.04.5 LTS, kernel 6.8.0-151-generic, on every server
+network between worker machines (measured once, after the runs): ping 0.36 / 0.53 / 1.58 ms min / avg / max (20 pings), one TCP stream of 2 GiB from Python 6.74 Gbit/s
+memory measured: PSS (smaps_rollup) of the processes cluster.py started on each machine, every 0.1 s; growth of /dev/shm and of MemTotal - MemAvailable
+dista: morca-dev/dista 5d163eb6b93db73aab16d0c59fb083780e916306 (the runs' `commit` column); bench/shuffle/cluster.py, cluster.sh and waits.py as committed with these results (cluster.py sha256 c8af33bb7097755f32059541b76140fe69c7ca4ed40604652a6369aa1a6b064b)
+build: on sai (Ubuntu 24.04, x86-64), `pixi run -e data build-shuffle` (pixi 0.78.0), siblings at the CI data job's refs of 5d163eb; data: mojo-compiler 1.3.0.dev2026112605 release
+runtime layout: /opt/dista/bin/{shuffle,shuffle-flow-16,shuffle-flow-64}, /opt/dista/lib (the binaries' and the lib*mojo*.so shims' libraries from the data environment, as deploy/Dockerfile.taxi stages them), LD_LIBRARY_PATH=/opt/dista/lib CONDA_PREFIX=/opt/dista
+binaries sha256: shuffle 3fcceed126c7ed38cbae165eebc496c0945daef00ba563732fc1732b8b65a964, shuffle-flow-16 91b045b4c5f407cd26f4ba15be973438ab3209a49f5d23eefa6eb552eb906da3, shuffle-flow-64 82b646d69f73270a1de09698aceb1aee510579ba4c24e552e41861add937b9cf
+ray: python 3.12.3 / ray 2.59.0 / pyiceberg 0.11.1 / pyarrow 26.0.1 / numpy 2.3.4, a venv on every server
+table: the Mac's local taxi table (taxibench.example/build/warehouse, 1.37 GB, 24 data files), copied to every server at the same absolute path, so its metadata's paths hold unchanged and no TAXI_PREFIX/TAXI_ROOT was needed

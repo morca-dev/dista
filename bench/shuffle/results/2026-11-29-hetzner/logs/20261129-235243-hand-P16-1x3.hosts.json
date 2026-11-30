@@ -1,0 +1,23 @@
+[
+ {
+  "host": "dista-shuffle-w1",
+  "pss_peak_mb": 1181.9,
+  "shm_peak_mb": 160.8,
+  "used_peak_mb": 1334.2,
+  "processes": 3,
+  "exited_early": 0,
+  "killed": 3,
+  "leftover": 0,
+  "dirs_left": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "log_tail": "dista worker: draining\ndista worker: draining\ndista worker: draining\ndista worker: drained\ndista worker: drained\ndista worker: drained\n"
+ }
+]

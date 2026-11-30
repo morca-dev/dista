@@ -1,0 +1,38 @@
+[
+ {
+  "host": "dista-shuffle-w1",
+  "pss_peak_mb": 976.8,
+  "shm_peak_mb": 72.2,
+  "used_peak_mb": 1040.9,
+  "processes": 6,
+  "exited_early": 0,
+  "killed": 1,
+  "leftover": 0,
+  "dirs_left": [],
+  "log_tail": "2026-11-30 00:03:10,892\tINFO scripts.py:1234 -- Local node IP: 10.88.1.1\n2026-11-30 00:03:14,059\tSUCC scripts.py:1250 -- --------------------\n2026-11-30 00:03:14,059\tSUCC scripts.py:1251 -- Ray runtime started.\n2026-11-30 00:03:14,059\tSUCC scripts.py:1252 -- --------------------\n2026-11-30 00:03:14,059\tINFO scripts.py:1254 -- To terminate the Ray runtime, run\n2026-11-30 00:03:14,059\tINFO scripts.py:1255 --   ray stop\n2026-11-30 00:03:14,059\tINFO scripts.py:1265 -- --block\n2026-11-30 00:03:14,060\tINFO scripts.py:1266 -- This command will now block forever until terminated by a signal.\n2026-11-30 00:03:14,060\tINFO scripts.py:1269 -- Running subprocesses are monitored and a message will be printed if any of them terminate unexpectedly. Subprocesses exit with SIGTERM will be treated as graceful, thus NOT reported.\n2026-11-30 00:03:14,060\tINFO scripts.py:1274 -- Process exit logs will be saved to: /tmp/ray/session_2026-11-30_00-03-10_483666_31730/logs/ray_process_exit.log\n2026-11-30 00:03:29,389\tINFO node.py:698 -- Node bd8b8f2d368a901ee8aea5c87eaa0c25355b5c43001b59ac81b1f8d7 received SIGTERM. Draining for up to 30.0 seconds before shutting down local processes.\n2026-11-30 00:03:29,893\tINFO node.py:748 -- Local node finished draining; shutting down.\n"
+ },
+ {
+  "host": "dista-shuffle-w4",
+  "pss_peak_mb": 1052.5,
+  "shm_peak_mb": 154.7,
+  "used_peak_mb": 1220.3,
+  "processes": 6,
+  "exited_early": 0,
+  "killed": 1,
+  "leftover": 0,
+  "dirs_left": [],
+  "log_tail": "2026-11-30 00:03:10,746\tINFO scripts.py:1234 -- Local node IP: 10.88.1.2\n2026-11-30 00:03:13,886\tSUCC scripts.py:1250 -- --------------------\n2026-11-30 00:03:13,886\tSUCC scripts.py:1251 -- Ray runtime started.\n2026-11-30 00:03:13,886\tSUCC scripts.py:1252 -- --------------------\n2026-11-30 00:03:13,886\tINFO scripts.py:1254 -- To terminate the Ray runtime, run\n2026-11-30 00:03:13,886\tINFO scripts.py:1255 --   ray stop\n2026-11-30 00:03:13,886\tINFO scripts.py:1265 -- --block\n2026-11-30 00:03:13,886\tINFO scripts.py:1266 -- This command will now block forever until terminated by a signal.\n2026-11-30 00:03:13,886\tINFO scripts.py:1269 -- Running subprocesses are monitored and a message will be printed if any of them terminate unexpectedly. Subprocesses exit with SIGTERM will be treated as graceful, thus NOT reported.\n2026-11-30 00:03:13,886\tINFO scripts.py:1274 -- Process exit logs will be saved to: /tmp/ray/session_2026-11-30_00-03-10_483666_31730/logs/ray_process_exit.log\n2026-11-30 00:03:29,408\tINFO node.py:698 -- Node 36be1bb049437aae8b4e1b0ddbf15b313a6c746f89fd3de5569cfe63 received SIGTERM. Draining for up to 30.0 seconds before shutting down local processes.\n2026-11-30 00:03:29,911\tINFO node.py:748 -- Local node finished draining; shutting down.\n"
+ },
+ {
+  "host": "dista-shuffle-w3",
+  "pss_peak_mb": 969.5,
+  "shm_peak_mb": 79.3,
+  "used_peak_mb": 1006.3,
+  "processes": 6,
+  "exited_early": 0,
+  "killed": 1,
+  "leftover": 0,
+  "dirs_left": [],
+  "log_tail": "2026-11-30 00:03:10,840\tINFO scripts.py:1234 -- Local node IP: 10.88.1.3\n2026-11-30 00:03:13,982\tSUCC scripts.py:1250 -- --------------------\n2026-11-30 00:03:13,982\tSUCC scripts.py:1251 -- Ray runtime started.\n2026-11-30 00:03:13,982\tSUCC scripts.py:1252 -- --------------------\n2026-11-30 00:03:13,982\tINFO scripts.py:1254 -- To terminate the Ray runtime, run\n2026-11-30 00:03:13,982\tINFO scripts.py:1255 --   ray stop\n2026-11-30 00:03:13,982\tINFO scripts.py:1265 -- --block\n2026-11-30 00:03:13,982\tINFO scripts.py:1266 -- This command will now block forever until terminated by a signal.\n2026-11-30 00:03:13,982\tINFO scripts.py:1269 -- Running subprocesses are monitored and a message will be printed if any of them terminate unexpectedly. Subprocesses exit with SIGTERM will be treated as graceful, thus NOT reported.\n2026-11-30 00:03:13,982\tINFO scripts.py:1274 -- Process exit logs will be saved to: /tmp/ray/session_2026-11-30_00-03-10_483666_31730/logs/ray_process_exit.log\n2026-11-30 00:03:29,393\tINFO node.py:698 -- Node 4e89e1370f5731108fe59ed8e85be4e9beb07f3496f65edb3d7f5550 received SIGTERM. Draining for up to 30.0 seconds before shutting down local processes.\n2026-11-30 00:03:29,898\tINFO node.py:748 -- Local node finished draining; shutting down.\n"
+ }
+]

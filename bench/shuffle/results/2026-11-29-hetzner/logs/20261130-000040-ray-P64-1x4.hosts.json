@@ -1,0 +1,14 @@
+[
+ {
+  "host": "dista-shuffle-w1",
+  "pss_peak_mb": 2381.9,
+  "shm_peak_mb": 107.3,
+  "used_peak_mb": 2678.0,
+  "processes": 12,
+  "exited_early": 0,
+  "killed": 1,
+  "leftover": 0,
+  "dirs_left": [],
+  "log_tail": "2026-11-30 00:00:41,534\tINFO scripts.py:1234 -- Local node IP: 10.88.1.1\n2026-11-30 00:00:44,699\tSUCC scripts.py:1250 -- --------------------\n2026-11-30 00:00:44,699\tSUCC scripts.py:1251 -- Ray runtime started.\n2026-11-30 00:00:44,700\tSUCC scripts.py:1252 -- --------------------\n2026-11-30 00:00:44,700\tINFO scripts.py:1254 -- To terminate the Ray runtime, run\n2026-11-30 00:00:44,700\tINFO scripts.py:1255 --   ray stop\n2026-11-30 00:00:44,700\tINFO scripts.py:1265 -- --block\n2026-11-30 00:00:44,700\tINFO scripts.py:1266 -- This command will now block forever until terminated by a signal.\n2026-11-30 00:00:44,700\tINFO scripts.py:1269 -- Running subprocesses are monitored and a message will be printed if any of them terminate unexpectedly. Subprocesses exit with SIGTERM will be treated as graceful, thus NOT reported.\n2026-11-30 00:00:44,700\tINFO scripts.py:1274 -- Process exit logs will be saved to: /tmp/ray/session_2026-11-30_00-00-41_105596_28359/logs/ray_process_exit.log\n2026-11-30 00:01:08,612\tINFO node.py:698 -- Node 0e9a2d96bbea11a0024e4b68e4762b625e13e7664d60cfb0cb1d62cc received SIGTERM. Draining for up to 30.0 seconds before shutting down local processes.\n2026-11-30 00:01:09,117\tINFO node.py:748 -- Local node finished draining; shutting down.\n"
+ }
+]

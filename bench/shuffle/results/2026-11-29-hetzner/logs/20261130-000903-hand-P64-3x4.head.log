@@ -1,0 +1,14 @@
+dista head listening on port 6390
+dista metrics on port 9464
+dista head: worker 10.88.1.1:39205 is draining
+dista head: worker 10.88.1.1:39039 is draining
+dista head: worker 10.88.1.1:35605 is draining
+dista head: worker 10.88.1.3:39119 is draining
+dista head: worker 10.88.1.3:44135 is draining
+dista head: worker 10.88.1.3:38279 is draining
+dista head: worker 10.88.1.3:34089 is draining
+dista head: worker 10.88.1.1:36983 is draining
+dista head: worker 10.88.1.2:40527 is draining
+dista head: worker 10.88.1.2:35223 is draining
+dista head: worker 10.88.1.2:39927 is draining
+dista head: worker 10.88.1.2:39485 is draining

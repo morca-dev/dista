@@ -1,0 +1,23 @@
+2026-11-29 23:53:26,718	INFO usage_lib.py:448 -- Usage stats collection is disabled.
+2026-11-29 23:53:26,718	INFO scripts.py:1043 -- Local node IP: 10.88.1.4
+2026-11-29 23:53:28,516	SUCC scripts.py:1084 -- --------------------
+2026-11-29 23:53:28,517	SUCC scripts.py:1085 -- Ray runtime started.
+2026-11-29 23:53:28,517	SUCC scripts.py:1086 -- --------------------
+2026-11-29 23:53:28,517	INFO scripts.py:1088 -- Next steps
+2026-11-29 23:53:28,517	INFO cli_output_helpers.py:16 -- Note: The following commands are intended for use on
+2026-11-29 23:53:28,517	INFO cli_output_helpers.py:17 -- the head node or within the cluster network.
+2026-11-29 23:53:28,517	INFO scripts.py:1092 -- To add another node to this Ray cluster, run
+2026-11-29 23:53:28,517	INFO scripts.py:1095 --   ray start --address='10.88.1.4:6379'
+2026-11-29 23:53:28,517	INFO scripts.py:1106 -- To connect to this Ray cluster:
+2026-11-29 23:53:28,517	INFO scripts.py:1108 -- import ray
+2026-11-29 23:53:28,517	INFO scripts.py:1109 -- ray.init(_node_ip_address='10.88.1.4')
+2026-11-29 23:53:28,517	INFO scripts.py:1142 -- To terminate the Ray runtime, run
+2026-11-29 23:53:28,517	INFO scripts.py:1143 --   ray stop
+2026-11-29 23:53:28,517	INFO scripts.py:1146 -- To view the status of the cluster, use
+2026-11-29 23:53:28,517	INFO scripts.py:1147 --   ray status
+2026-11-29 23:53:28,517	INFO scripts.py:1265 -- --block
+2026-11-29 23:53:28,517	INFO scripts.py:1266 -- This command will now block forever until terminated by a signal.
+2026-11-29 23:53:28,517	INFO scripts.py:1269 -- Running subprocesses are monitored and a message will be printed if any of them terminate unexpectedly. Subprocesses exit with SIGTERM will be treated as graceful, thus NOT reported.
+2026-11-29 23:53:28,517	INFO scripts.py:1274 -- Process exit logs will be saved to: /tmp/ray/session_2026-11-29_23-53-26_727017_19311/logs/ray_process_exit.log
+2026-11-29 23:54:06,545	INFO node.py:698 -- Node 7cbe9194cf73f80dfba26b37712f369464dbf1134d23a50b406b49c0 received SIGTERM. Draining for up to 30.0 seconds before shutting down local processes.
+2026-11-29 23:54:07,049	INFO node.py:748 -- Local node finished draining; shutting down.
