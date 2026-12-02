@@ -1070,7 +1070,7 @@ for a in ZoneHours.run(rt, inputs^):  # one Answer per partition, by partition
   `Reduce` comes right after it and nowhere else; a `Partition`'s `In` is
   `Seq` of the previous operator's `Out`, checked by name, as
   `reflect[In].name() == String("dista.seq.Seq[", reflect[Prev.Out].name(), "]")`
-  (*verified* on 1.3.0.dev2026112605, with the failing case failing to
+  (*verified* on 1.3.0.dev2026120205, with the failing case failing to
   compile); a `Reduce`'s task takes an `Int`. `start` adds what it can only
   check at run time, as for `Map`: a `Partition`'s task is a `TaskMany`
   and a `Reduce`'s a `TaskWith` (today's check refuses `is_many()` for every

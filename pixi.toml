@@ -85,21 +85,21 @@ name = "dista"
 extra-args = ["-I", "$PREFIX/lib/mojo"]
 
 [package.host-dependencies]
-mojo-compiler = "==1.3.0.dev2026112605"
-arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "a6a3d3072810d4b502be35ddb7bccda07ddc6b01" }
-memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", rev = "308a48360005009c8b1e72d261d784018694d1fd" }
-objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "ca8cdac533b2a155e83233d97146fc0267c642ad" }
-threads-mojo = { git = "https://github.com/magmalake/threads.mojo", rev = "215abd5c3fd47e38ef14b44fd32dceb6059c134f" }
+mojo-compiler = "==1.3.0.dev2026120205"
+arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "f6f0007004abc48ab910f10fc72378f35bd9bdb6" }
+memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", rev = "47d27fe59d112180bbd5fc21354ceb3a0c4f9c80" }
+objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "d14f5287439a946606d77ec70beed57442354ed3" }
+threads-mojo = { git = "https://github.com/magmalake/threads.mojo", rev = "281983554c4d88e84279ff67360b8a55f2f35d09" }
 
 [package.build-dependencies]
-mojo-compiler = "==1.3.0.dev2026112605"
+mojo-compiler = "==1.3.0.dev2026120205"
 
 [package.run-dependencies]
-mojo-compiler = "==1.3.0.dev2026112605"
-arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "a6a3d3072810d4b502be35ddb7bccda07ddc6b01" }
-memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", rev = "308a48360005009c8b1e72d261d784018694d1fd" }
-objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "ca8cdac533b2a155e83233d97146fc0267c642ad" }
-threads-mojo = { git = "https://github.com/magmalake/threads.mojo", rev = "215abd5c3fd47e38ef14b44fd32dceb6059c134f" }
+mojo-compiler = "==1.3.0.dev2026120205"
+arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "f6f0007004abc48ab910f10fc72378f35bd9bdb6" }
+memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", rev = "47d27fe59d112180bbd5fc21354ceb3a0c4f9c80" }
+objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "d14f5287439a946606d77ec70beed57442354ed3" }
+threads-mojo = { git = "https://github.com/magmalake/threads.mojo", rev = "281983554c4d88e84279ff67360b8a55f2f35d09" }
 
 # One toolchain: the tin, its tests and every consumer use the same Mojo
 # nightly. A precompiled Mojo package (.mojoc) loads only in the compiler
@@ -107,18 +107,18 @@ threads-mojo = { git = "https://github.com/magmalake/threads.mojo", rev = "215ab
 # it moves across all magmalake tins together. The tins below are pinned at
 # revisions built with it.
 [dependencies]
-mojo-compiler = "==1.3.0.dev2026112605"
+mojo-compiler = "==1.3.0.dev2026120205"
 # memory-region backs the node-local object store: large results go into
 # shared mappings that other processes on the same host map by path.
-memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", rev = "308a48360005009c8b1e72d261d784018694d1fd" }
+memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", rev = "47d27fe59d112180bbd5fc21354ceb3a0c4f9c80" }
 # arrow-mlake carries columnar results: a task can take or return a
 # RecordBatch, and it travels as an Arrow IPC stream.
-arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "a6a3d3072810d4b502be35ddb7bccda07ddc6b01" }
+arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "f6f0007004abc48ab910f10fc72378f35bd9bdb6" }
 # objectstore writes actor checkpoints to DISTA_CHECKPOINT_URI, a local
 # directory or s3://. The same revision as the data environment's.
-objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "ca8cdac533b2a155e83233d97146fc0267c642ad" }
+objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "d14f5287439a946606d77ec70beed57442354ed3" }
 # threads runs a worker's tasks on DISTA_WORKER_SLOTS threads.
-threads-mojo = { git = "https://github.com/magmalake/threads.mojo", rev = "215abd5c3fd47e38ef14b44fd32dceb6059c134f" }
+threads-mojo = { git = "https://github.com/magmalake/threads.mojo", rev = "281983554c4d88e84279ff67360b8a55f2f35d09" }
 
 # DEP_INC holds the include flags for the tins dista imports: here they are
 # the packages above, so it adds nothing; the data environment compiles them
@@ -131,7 +131,7 @@ DEP_INC = "-I src"
 # the feature. `mojo format` has no check mode, so format-check formats and
 # then asserts the tree did not move.
 [feature.fmt.dependencies]
-mojo = "==1.3.0.dev2026112605"
+mojo = "==1.3.0.dev2026120205"
 
 [feature.fmt.tasks]
 fmt = { cmd = "mojo format src tests bench examples deploy fuzz cli" }
@@ -146,13 +146,13 @@ format-check = { cmd = "mojo format src tests bench examples deploy fuzz cli && 
 # revisions as the pins here. The FFI tins are packages as well as checkouts:
 # the package is what installs the C shim each one links.
 [feature.data.dependencies]
-mojo-compiler = "==1.3.0.dev2026112605"
-objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "ca8cdac533b2a155e83233d97146fc0267c642ad" }
-zstd-mojo = { git = "https://github.com/magmalake/zstd.mojo", rev = "09ad0248af6713406ccdbf843301b47733fa55f3" }
-lz4-mojo = { git = "https://github.com/magmalake/lz4.mojo", rev = "c239ce5c7be0a80a9e58f1fb2d2d1399c99f4500" }
-brotli-mojo = { git = "https://github.com/magmalake/brotli.mojo", rev = "fafcaf4f303fe297c0f43b99fcf420591ad9afb8" }
-sqlite-mojo = { git = "https://github.com/magmalake/sqlite.mojo", rev = "604d1da685f170f895d93197c4ef0aa2f3dfb30d" }
-postgres-mojo = { git = "https://github.com/magmalake/postgres.mojo", rev = "7cff96daa58ec2b2d479ca8b57ba14c15f80ea75" }
+mojo-compiler = "==1.3.0.dev2026120205"
+objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "d14f5287439a946606d77ec70beed57442354ed3" }
+zstd-mojo = { git = "https://github.com/magmalake/zstd.mojo", rev = "2c978c8de9bbfa1975d7d6c0c370ae3adb4ba008" }
+lz4-mojo = { git = "https://github.com/magmalake/lz4.mojo", rev = "0fe5455c8c016a0fa9541bb86a1ac04d83dce382" }
+brotli-mojo = { git = "https://github.com/magmalake/brotli.mojo", rev = "def9ac5fa6cde0b9e12c20994a5ae971b946b885" }
+sqlite-mojo = { git = "https://github.com/magmalake/sqlite.mojo", rev = "c36b98dab0990c5a753cf8280985cd19520dabbf" }
+postgres-mojo = { git = "https://github.com/magmalake/postgres.mojo", rev = "b35cac279a45d8d34a4d525f0ec2c44c0e635faa" }
 libcurl = ">=8,<9"
 libsqlite = ">=3.45,<4"
 libpq = ">=16,<19"
@@ -176,7 +176,7 @@ build-shuffle = { cmd = "sh bench/shuffle/build.sh" }
 # first, so a hard abort still leaves the crashing input behind; mozz saves
 # the ones it catches to build/fuzz-crashes/. FUZZ_RUNS sets the iterations.
 [feature.fuzz.dependencies]
-mozz_mlake = { git = "https://github.com/magmalake/mozz_mlake.git", rev = "1180710bcedd42a2268824ce3db02fe71ebf7569" }
+mozz_mlake = { git = "https://github.com/magmalake/mozz_mlake.git", rev = "4c1ec4b37462dcd3fe68db5e015da510c31f4aea" }
 
 [feature.fuzz.tasks]
 fuzz-frames = { cmd = "scripts/mojo-build.sh -D ASSERT=all -I src $DEP_INC fuzz/fuzz_frames.mojo -o build/fuzz-frames && ./build/fuzz-frames" }
@@ -194,7 +194,7 @@ fuzz = { depends-on = ["fuzz-frames", "fuzz-codec", "fuzz-payloads", "fuzz-head"
 # .github/workflows/ci.yml: the checkouts next to this one can be at other
 # revisions, and the parquet-mojo package pins another arrow-mlake.
 [feature.embed.dependencies]
-encoder-mojo = { git = "https://github.com/magmalake/encoder.mojo.git", rev = "9f0127caf27692094bce06919c00555c699b1d9e" }
+encoder-mojo = { git = "https://github.com/magmalake/encoder.mojo.git", rev = "9007f9dd05a6c76163e1a457ab60b72d761dd726" }
 
 [feature.embed.activation.env]
 EMBED_INC = "-I bench/embed -I build/embed-deps/parquet.mojo/src -I build/embed-deps/thrift.mojo/src -I build/embed-deps/hashes.mojo/src -I build/embed-deps/snappy.mojo/src -I build/embed-deps/deflate.mojo/src -I build/embed-deps/threads.mojo/compat"

@@ -44,7 +44,7 @@ jobs:
       # The test legs below are skipped on release PRs, and the consumer build
       # is the check (the data tests build against sibling checkouts of the other tins).
       task: ""
-      mojo-compiler: "==1.3.0.dev2026112605"
+      mojo-compiler: "==1.3.0.dev2026120205"
 
   # Whether the PR changes anything but prose (*.md, docs/, the licence
   # files), which no test, build or check reads. Pushes, the nightly, runs by
@@ -150,39 +150,39 @@ jobs:
         with:
           path: dista.mojo
       - uses: actions/checkout@v4
-        with: {repository: magmalake/memory-region.mojo, ref: 308a48360005009c8b1e72d261d784018694d1fd, path: memory-region.mojo}
+        with: {repository: magmalake/memory-region.mojo, ref: 47d27fe59d112180bbd5fc21354ceb3a0c4f9c80, path: memory-region.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/arrow-mlake.mojo, ref: a6a3d3072810d4b502be35ddb7bccda07ddc6b01, path: arrow-mlake.mojo}
+        with: {repository: magmalake/arrow-mlake.mojo, ref: f6f0007004abc48ab910f10fc72378f35bd9bdb6, path: arrow-mlake.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/parquet.mojo, ref: 403c7bd88646e28fa8ea1a2168bc6eea89ea4a48, path: parquet.mojo}
+        with: {repository: magmalake/parquet.mojo, ref: 3d1e5c103ec69862b78b083e88b651fd2108d9a3, path: parquet.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/iceberg.mojo, ref: 02706bf6159fc067efe162786bbe5ed68eff9fea, path: iceberg.mojo}
+        with: {repository: magmalake/iceberg.mojo, ref: 787ec3c83064292db5b563d689095e859c8b86de, path: iceberg.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/threads.mojo, ref: 215abd5c3fd47e38ef14b44fd32dceb6059c134f, path: threads.mojo}
+        with: {repository: magmalake/threads.mojo, ref: 281983554c4d88e84279ff67360b8a55f2f35d09, path: threads.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/thrift.mojo, ref: 9b4a2075921e93149d72be5c62eb64db736f87c3, path: thrift.mojo}
+        with: {repository: magmalake/thrift.mojo, ref: 8a94af587abb15a922cf9cea6d7a91e3fbf9778a, path: thrift.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/hashes.mojo, ref: 18799755e3eaf21e2761152a15f57344c43e8391, path: hashes.mojo}
+        with: {repository: magmalake/hashes.mojo, ref: fdb52f7c13e958c8a290061709574f939922e25a, path: hashes.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/snappy.mojo, ref: 841165c6ced116af46f1ad16567dcdac797fc30f, path: snappy.mojo}
+        with: {repository: magmalake/snappy.mojo, ref: e9a28050e014c7e29bf26cca59a0d129c92dfff2, path: snappy.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/deflate.mojo, ref: ab4f29f9bcdca7ce76f820c78bc200f614c71a46, path: deflate.mojo}
+        with: {repository: magmalake/deflate.mojo, ref: 1a3b3e94af8a6097c49368a33e846283d755832e, path: deflate.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/avro.mojo, ref: c50aec583775b9cca5d04fea757e556b51f542ed, path: avro.mojo}
+        with: {repository: magmalake/avro.mojo, ref: d527313837343058bb9431e987f71b180f131b61, path: avro.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/roaring.mojo, ref: ba2225bd9e7f9e2f3d4d20f46e2a5e9420de5bd6, path: roaring.mojo}
+        with: {repository: magmalake/roaring.mojo, ref: 0bdacf6c87db18ca9ec915f834334ff27a7b1841, path: roaring.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/objectstore.mojo, ref: ca8cdac533b2a155e83233d97146fc0267c642ad, path: objectstore.mojo}
+        with: {repository: magmalake/objectstore.mojo, ref: d14f5287439a946606d77ec70beed57442354ed3, path: objectstore.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/zstd.mojo, ref: 09ad0248af6713406ccdbf843301b47733fa55f3, path: zstd.mojo}
+        with: {repository: magmalake/zstd.mojo, ref: 2c978c8de9bbfa1975d7d6c0c370ae3adb4ba008, path: zstd.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/lz4.mojo, ref: c239ce5c7be0a80a9e58f1fb2d2d1399c99f4500, path: lz4.mojo}
+        with: {repository: magmalake/lz4.mojo, ref: 0fe5455c8c016a0fa9541bb86a1ac04d83dce382, path: lz4.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/brotli.mojo, ref: fafcaf4f303fe297c0f43b99fcf420591ad9afb8, path: brotli.mojo}
+        with: {repository: magmalake/brotli.mojo, ref: def9ac5fa6cde0b9e12c20994a5ae971b946b885, path: brotli.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/sqlite.mojo, ref: 604d1da685f170f895d93197c4ef0aa2f3dfb30d, path: sqlite.mojo}
+        with: {repository: magmalake/sqlite.mojo, ref: c36b98dab0990c5a753cf8280985cd19520dabbf, path: sqlite.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/postgres.mojo, ref: 7cff96daa58ec2b2d479ca8b57ba14c15f80ea75, path: postgres.mojo}
+        with: {repository: magmalake/postgres.mojo, ref: b35cac279a45d8d34a4d525f0ec2c44c0e635faa, path: postgres.mojo}
       - uses: prefix-dev/setup-pixi@v0.10.2
         with:
           pixi-version: v0.78.0
