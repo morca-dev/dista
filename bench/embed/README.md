@@ -20,7 +20,7 @@ unmeasured.
 | Embed | `MapWith[StatefulTask]` holding an `Encoder` from encoder.mojo, in the group `embed` | `map_batches` with a class holding a `SentenceTransformer` (PyTorch), on `ActorPoolStrategy(size=E)` |
 | Write | `Map[Task]`: one Parquet file per batch, returning its name and row count | `write_parquet` |
 | Model | `BAAI/bge-small-en-v1.5` at one pinned revision, the same files for both | the same |
-| Versions | encoder-mojo 0.2.2, max-core 26.8.0.dev2026112605, mojo-compiler 1.3.0.dev2026112605 | Python 3.12.16, ray-data 2.59.0, PyTorch 2.14.1 (MKL on `sai`, Accelerate on the Mac), sentence-transformers 6.3.0 |
+| Versions | encoder-mojo 0.2.2, max-core 26.8.0.dev2026120205, mojo-compiler 1.3.0.dev2026120205 | Python 3.12.16, ray-data 2.59.0, PyTorch 2.14.1 (MKL on `sai`, Accelerate on the Mac), sentence-transformers 6.3.0 |
 
 - **The corpus is generated** with a fixed seed: texts shaped like the
   census's repository descriptions (15 to 39 tokens, 25 on average on the
