@@ -176,7 +176,7 @@ build-shuffle = { cmd = "sh bench/shuffle/build.sh" }
 # first, so a hard abort still leaves the crashing input behind; mozz saves
 # the ones it catches to build/fuzz-crashes/. FUZZ_RUNS sets the iterations.
 [feature.fuzz.dependencies]
-mozz_mlake = { git = "https://github.com/magmalake/mozz_mlake.git", rev = "846f346de84d8a743038fe78ce45724f90c4aa0e" }
+mozz_mlake = { git = "https://github.com/magmalake/mozz_mlake.git", rev = "5a855775aa13e84a1f9f15ad045d439fb0c385ab" }
 
 [feature.fuzz.tasks]
 fuzz-frames = { cmd = "scripts/mojo-build.sh -D ASSERT=all -I src $DEP_INC fuzz/fuzz_frames.mojo -o build/fuzz-frames && ./build/fuzz-frames" }
