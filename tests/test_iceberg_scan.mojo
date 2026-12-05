@@ -54,7 +54,6 @@ from dista.codec import decode, encode
 from dista.task import TaskLike
 from demo_table import write_demo_table
 from dista_iceberg import (
-    DistributedScan,
     ScanSpec,
     ScanSplit,
     ScanSplitStream,
