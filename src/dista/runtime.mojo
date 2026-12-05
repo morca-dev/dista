@@ -410,51 +410,78 @@ struct Runtime[*Ts: TaskLike](Movable):
         task is registered, so such code checks its tasks once first."""
         return self._c
 
-    def remote[T: TaskLike](mut self, arg: T.A) raises -> ObjectRef[T.R]:
-        """Submits task `T` on `arg` and returns a handle to its result."""
-        Self._check_registered[T]()
-        return self._c.remote[T](arg)
+    def remote[
+        T: TaskLike
+    ](mut self, arg: T.A, *, prefer: String = "") raises -> ObjectRef[T.R]:
+        """Submits task `T` on `arg` and returns a handle to its result.
 
-    def remote[T: Task2Like](mut self, a: T.A, b: T.B) raises -> ObjectRef[T.R]:
-        """Submits task `T`, a `Task2`, on `a` and `b`."""
+        `prefer` asks for a worker, by the `ip:port` that `workers` gives, or
+        a node, by its name (`DISTA_NODE` or the host's): the head runs the
+        task there while that worker has a slot free (or, for a node, while a
+        worker there is free), and places it as usual when it hasn't, or the
+        worker is gone or unknown. A preference, not a pin: the task never
+        waits or fails for it. It ranks above the node holding most of a
+        task's input bytes. An older head ignores it.
+        """
         Self._check_registered[T]()
-        return self._c.remote[T](a, b)
+        return self._c.remote[T](arg, prefer=prefer)
+
+    def remote[
+        T: Task2Like
+    ](mut self, a: T.A, b: T.B, *, prefer: String = "") raises -> ObjectRef[
+        T.R
+    ]:
+        """Submits task `T`, a `Task2`, on `a` and `b`; `prefer` as for the
+        first form."""
+        Self._check_registered[T]()
+        return self._c.remote[T](a, b, prefer=prefer)
 
     def remote[
         T: Task3Like
-    ](mut self, a: T.A, b: T.B, c: T.C) raises -> ObjectRef[T.R]:
-        """Submits task `T`, a `Task3`, on `a`, `b` and `c`."""
+    ](
+        mut self, a: T.A, b: T.B, c: T.C, *, prefer: String = ""
+    ) raises -> ObjectRef[T.R]:
+        """Submits task `T`, a `Task3`, on `a`, `b` and `c`; `prefer` as for
+        the first form."""
         Self._check_registered[T]()
-        return self._c.remote[T](a, b, c)
+        return self._c.remote[T](a, b, c, prefer=prefer)
 
     def remote[
         T: TaskLike
-    ](mut self, arg: ObjectRef[T.A]) raises -> ObjectRef[T.R]:
-        """Submits task `T` to run on another task's result, once it exists."""
+    ](
+        mut self, arg: ObjectRef[T.A], *, prefer: String = ""
+    ) raises -> ObjectRef[T.R]:
+        """Submits task `T` to run on another task's result, once it exists;
+        `prefer` as for the first form."""
         Self._check_registered[T]()
-        return self._c.remote[T](arg)
+        return self._c.remote[T](arg, prefer=prefer)
 
     def remote[
         X: AnyType, //, T: TaskLike
-    ](mut self, args: List[ObjectRef[X]]) raises -> ObjectRef[T.R]:
+    ](
+        mut self, args: List[ObjectRef[X]], *, prefer: String = ""
+    ) raises -> ObjectRef[T.R]:
         """Submits task `T`, which takes a `Seq[X]`, to run on these results.
 
         The task runs once every result exists, and receives them in order.
+        `prefer` as for the first form.
         """
         Self._check_registered[T]()
-        return self._c.remote[T](args)
+        return self._c.remote[T](args, prefer=prefer)
 
     def remote[
         X: AnyType, //, T: TaskLike
-    ](mut self, arg: T.A, args: List[ObjectRef[X]]) raises -> ObjectRef[T.R]:
+    ](
+        mut self, arg: T.A, args: List[ObjectRef[X]], *, prefer: String = ""
+    ) raises -> ObjectRef[T.R]:
         """Submits task `T`, a `TaskWith`, on `arg` and these results: it runs
         once every result exists, and receives them in order as a `Seq`.
 
         A shuffle's reducer takes this shape: its partition number, and the
-        map outputs holding that partition.
+        map outputs holding that partition. `prefer` as for the first form.
         """
         Self._check_registered[T]()
-        return self._c.remote[T](arg, args)
+        return self._c.remote[T](arg, args, prefer=prefer)
 
     def remote_many[
         T: ManyLike
@@ -508,26 +535,33 @@ struct Runtime[*Ts: TaskLike](Movable):
 
     def stream[
         T: StreamLike
-    ](mut self, arg: T.A, window: Int = 16) raises -> StreamRef[T.Item]:
+    ](
+        mut self, arg: T.A, window: Int = 16, *, prefer: String = ""
+    ) raises -> StreamRef[T.Item]:
         """Submits task `T`, a `TaskStream`, on `arg`: its items, each an
         object of its own, are read in order with `next`.
 
         `window` is how many items the task may put that `next` hasn't
         returned (0, any): its `put` waits while that many are unread, so a
         stream nobody reads stops. `cancel(s)` or `release(s)` stops it.
+        `prefer` names a worker or a node to run it on, as for `remote`.
         """
         Self._check_registered[T]()
-        return self._c.stream[T](arg, window)
+        return self._c.stream[T](arg, window, prefer=prefer)
 
     def stream[
         T: StreamLike
-    ](mut self, arg: ObjectRef[T.A], window: Int = 16) raises -> StreamRef[
-        T.Item
-    ]:
+    ](
+        mut self,
+        arg: ObjectRef[T.A],
+        window: Int = 16,
+        *,
+        prefer: String = "",
+    ) raises -> StreamRef[T.Item]:
         """Submits task `T`, a `TaskStream`, to run on another task's result
-        once it exists."""
+        once it exists; `prefer` as for the first form."""
         Self._check_registered[T]()
-        return self._c.stream[T](arg, window)
+        return self._c.stream[T](arg, window, prefer=prefer)
 
     def next[
         X: AnyType
@@ -646,6 +680,12 @@ struct Runtime[*Ts: TaskLike](Movable):
     def stats(mut self) raises -> HeadStats:
         """Asks the head what it holds. Frames that arrive first are kept."""
         return self._c.stats()
+
+    def workers(mut self, group: String = "") raises -> List[String]:
+        """The workers that run this program's tasks of worker group `group`
+        ("" for none), each by its `ip:port`, the name `prefer` takes: see
+        `Client.workers`."""
+        return self._c.workers(group)
 
     def location[R: AnyType](mut self, r: ObjectRef[R]) raises -> String:
         """Where `r`'s result lives: see `Client.location`."""

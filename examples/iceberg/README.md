@@ -61,12 +61,18 @@ and a per-worker cache stays warm; losing or adding a worker moves only the
 files it owned. `split_owner(split, workers)` is the worker owning most of a
 split's bytes.
 
-Nothing places splits with it yet: dista has no way to ask for a worker or a
-node when submitting a task. The head places a task by where its inputs'
-bytes live (`tests/locality.sh`), and a split's argument is a value, so the
-scheduler puts each split on whichever worker is free. A placement hint on
-`rt.remote` and `rt.stream`, a node or worker the head prefers while it has
-a free slot, would let `start_scan` use `split_owner`.
+`start_scan` places the splits with it: it asks the head for the workers
+(`rt.workers()`) and submits each split with `prefer=` its owner, so the
+head runs the split there while that worker has a slot free. A preference,
+not a pin: a split whose owner is busy, or gone, runs on another worker,
+and with the workers unchanged the same split runs on the same worker on
+every scan. `scan.owners` and `scan.ids` give each split's owner and stream
+ID; `start_scan(rt, splits, place=False)` leaves placement to the
+scheduler. A worker counts only once it has said hello, so in local mode a
+scan started at once may see fewer workers than were forked.
+`tests/test_iceberg_scan.mojo` checks it on 4 workers of 12 slots: 12
+splits run on their owners, the same on three scans, and once one owner is
+killed only its splits move.
 
 ## Numbers
 

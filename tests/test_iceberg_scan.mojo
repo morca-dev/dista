@@ -16,12 +16,19 @@ tests also scan tables they write under build/: many files with deletion
 vectors, one file, and none. Each worker reads its split on one thread: a
 forked worker in local mode can't run `parallelize` yet (#171).
 
+`start_scan` places each split on its `split_owner`: the same split runs on
+the same worker scan after scan, and a worker killed between scans moves only
+the splits it owned.
+
 `pixi run -e data test-iceberg`. The tables are iceberg.mojo's own fixtures,
 from a checkout next to this one: partitioned by identity, bucket and day,
 position deletes, equality deletes, deletion vectors and schema evolution.
 """
 
+from std.ffi import c_int, external_call
+from std.os import setenv, unsetenv
 from std.testing import TestSuite, assert_equal, assert_true
+from std.time import perf_counter_ns, sleep
 
 from arrow_mlake import (
     AT_BINARY,
@@ -47,6 +54,7 @@ from dista.codec import decode, encode
 from dista.task import TaskLike
 from demo_table import write_demo_table
 from dista_iceberg import (
+    DistributedScan,
     ScanSpec,
     ScanSplit,
     ScanSplitStream,
@@ -485,6 +493,122 @@ def test_written_tables() raises:
     assert_true(stored > 0, "large batches should stay on their workers")
     print(
         "    handed on:", len(counts), "batches,", stored, "stored on workers"
+    )
+
+
+def worker_pid(x: Int) -> Int:
+    """The process ID of the worker that runs it."""
+    return Int(external_call["getpid", c_int]())
+
+
+comptime WorkerPid = Task[Int, Int, worker_pid]
+comptime Placed = Runtime[ScanSplitStream, CountRows, WorkerPid]
+
+
+def _joined(mut rt: Placed, n: Int) raises -> List[String]:
+    """The workers, once `n` have said hello to the head."""
+    var t0 = perf_counter_ns()
+    while True:
+        var w = rt.workers()
+        if len(w) == n:
+            return w^
+        assert_true(
+            Float64(perf_counter_ns() - t0) / 1e9 < 20.0,
+            String("never ", n, " workers: ", len(w)),
+        )
+        sleep(0.05)
+
+
+@fieldwise_init
+struct _Placement(Movable):
+    var owners: List[String]
+    """Each split's preferred worker."""
+    var ran: List[String]
+    """The worker each split ran on, from the timeline."""
+
+
+def _placed_scan(
+    mut rt: Placed, spec: ScanSpec, want: List[String]
+) raises -> _Placement:
+    """Scans `spec` one split per file, checks its rows against `want`, and
+    returns where each split was meant to go and where it ran."""
+    var scan = start_scan(rt, plan_splits(spec, 1, 64))
+    var out = List[String]()
+    while True:
+        var r = scan.next(rt)
+        if not r:
+            break
+        _rows_into(rt.take(r.value()), out)
+    sort(out)
+    assert_equal(len(out), len(want), "row counts differ")
+    for k in range(len(want)):
+        assert_equal(out[k], want[k], "rows differ")
+    var by_id = Dict[UInt64, String]()
+    for sp in rt.spans():
+        by_id[sp.object_id] = sp.worker
+    var ran = List[String]()
+    for id in scan.ids:
+        ran.append(by_id.get(id, String()))
+    return _Placement(scan.owners.copy(), ran^)
+
+
+def test_splits_land_on_their_owners_and_a_lost_worker_moves_only_its_own() raises:
+    """12 splits on 4 workers of 12 slots each, so every owner has room for
+    all of its splits: each runs on its `split_owner`, the same worker on
+    every scan. Then the owner of split 0 is killed: on the next scan the
+    splits it owned run elsewhere, on their new owners among the 3 left, and
+    every other split stays on the worker it ran on before."""
+    _ = setenv("DISTA_WORKER_SLOTS", "12")
+    var rt = Placed(workers=4)
+    _ = unsetenv("DISTA_WORKER_SLOTS")
+    var workers = _joined(rt, 4)
+    var spec = ScanSpec(write_demo_table(OUT, "placed", files=12, rows=5_000))
+    var want = _local_rows(spec)
+    var first = _placed_scan(rt, spec, want)
+    assert_equal(len(first.ran), 12)
+    var owners_seen = Dict[String, Int]()
+    for k in range(12):
+        assert_true(first.owners[k] != "", String("split ", k, " unowned"))
+        assert_equal(first.ran[k], first.owners[k], String("split ", k))
+        owners_seen[first.owners[k]] = owners_seen.get(first.owners[k], 0) + 1
+    assert_true(len(owners_seen) >= 2, "every split had one owner")
+    for _ in range(2):
+        var again = _placed_scan(rt, spec, want)
+        for k in range(12):
+            assert_equal(again.ran[k], first.ran[k], String("split ", k))
+
+    var victim = first.owners[0]
+    var probe = rt.remote[WorkerPid](0, prefer=victim)
+    var pid = rt.get(probe)
+    var on = String()
+    for sp in rt.spans():
+        if sp.object_id == probe.id:
+            on = sp.worker
+    assert_equal(on, victim, "the probe ran elsewhere")
+    _ = external_call["kill", c_int](c_int(pid), c_int(9))
+    var left = _joined(rt, 3)
+    for w in left:
+        assert_true(w != victim, "the killed worker is still listed")
+    var after = _placed_scan(rt, spec, want)
+    var moved = 0
+    for k in range(12):
+        if first.owners[k] == victim:
+            assert_true(after.ran[k] != victim, String("split ", k))
+            assert_equal(after.ran[k], after.owners[k], String("split ", k))
+            moved += 1
+        else:
+            assert_equal(after.ran[k], first.ran[k], String("split ", k))
+    assert_equal(moved, owners_seen[victim])
+    print(
+        "    12 splits on",
+        len(workers),
+        "workers, the same each scan; killing one moved its",
+        moved,
+        "and no other",
+    )
+    var status = Array[c_int, 1](fill=0)
+    _ = external_call["waitpid", c_int](
+        c_int(pid), status.unsafe_ptr(), c_int(0)
     )
 
 
