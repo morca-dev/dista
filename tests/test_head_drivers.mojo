@@ -12,6 +12,7 @@ from std.testing import TestSuite, assert_equal, assert_false, assert_true
 from dista.codec import get_scalar, put_scalar
 from dista.conn import Conn
 from dista.frame import (
+    HEAD_READS_PREFER,
     KIND_ERROR,
     KIND_FREE,
     KIND_HELLO,
@@ -87,10 +88,13 @@ def _welcome(mut s: Stream) raises -> Tuple[UInt64, UInt64]:
     var f = _frame(s)
     if f.kind != KIND_WELCOME:
         raise Error("expected a welcome, got ", Int(f.kind))
-    assert_equal(len(f.payload), 16)
+    # The number, the epoch and the head's features (`HEAD_READS_PREFER`).
+    assert_equal(len(f.payload), 24)
     var pos = 0
     var n = get_scalar[DType.uint64](f.payload, pos)
-    return (n, get_scalar[DType.uint64](f.payload, pos))
+    var epoch = get_scalar[DType.uint64](f.payload, pos)
+    assert_equal(get_scalar[DType.uint64](f.payload, pos), HEAD_READS_PREFER)
+    return (n, epoch)
 
 
 def _pending(s: Stream) raises -> Bool:

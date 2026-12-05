@@ -177,6 +177,9 @@ from dista.frame import (
     KIND_TASK_MANY,
     KIND_TASK_STREAM,
     KIND_STREAM_STOP,
+    KIND_PREFER,
+    HEAD_READS_PREFER,
+    MAX_PREFER,
     GATHER,
     WITH_VALUE,
     MANY,
@@ -300,6 +303,10 @@ struct _Task(Copyable, Movable):
     var keep: Bool
     """A waiting `TaskMany` whose results stay on their worker whatever their
     size (`KEEP_ON_WORKER`), sent on in its result count."""
+    var prefer: String
+    """Where its driver would like it to run (`KIND_PREFER`): a worker's
+    `ip:port` or a node's name; "" for no preference. Looked up as it's
+    placed (`_pick`), so a worker gone since names nothing."""
 
     def __init__(
         out self,
@@ -313,6 +320,7 @@ struct _Task(Copyable, Movable):
         many: Int = 0,
         window: Int = -1,
         keep: Bool = False,
+        var prefer: String = String(),
     ):
         self.object_id = object_id
         self.task_id = task_id
@@ -324,6 +332,7 @@ struct _Task(Copyable, Movable):
         self.many = many
         self.window = window
         self.keep = keep
+        self.prefer = prefer^
 
     def is_stream(self) -> Bool:
         """Whether it runs a `TaskStream`: a task-stream, or task-inputs
@@ -553,6 +562,12 @@ struct Head(Movable):
     """For each connection, the registry hash its hello carried."""
     var _driver_hash: Dict[UInt64, UInt64]
     """Each driver's registry hash, by number."""
+    var _prefer: Dict[UInt64, String]
+    """Preferences (`KIND_PREFER`) whose task frame hasn't been read yet, by
+    object ID: the task takes its own when it arrives."""
+    var _worker_at: Dict[String, Int]
+    """Each connected worker's connection, by its object server's `ip:port`:
+    what a preference for a worker names."""
     var _stopped: Bool
     var _many: Dict[UInt64, Int]
     """A running `TaskMany`'s first result, and how many it has: its worker
@@ -757,6 +772,8 @@ struct Head(Movable):
         self._queues = Dict[UInt64, _Queue]()
         self._hashes = List[UInt64]()
         self._driver_hash = Dict[UInt64, UInt64]()
+        self._prefer = Dict[UInt64, String]()
+        self._worker_at = Dict[String, Int]()
         self._stopped = False
         self._many = Dict[UInt64, Int]()
         self._streams = Dict[UInt64, Int]()
@@ -1648,18 +1665,28 @@ struct Head(Movable):
         elif role == ROLE_OBSERVER:
             self._observe(i, f^)
         elif role == ROLE_DRIVER:
-            if f.kind == KIND_TASK:
+            if f.kind == KIND_PREFER:
+                if len(f.payload) > MAX_PREFER:
+                    raise Error("a task's preference is too long")
+                self._prefer[f.object_id] = String(
+                    from_utf8_lossy=Span(f.payload)
+                )
+            elif f.kind == KIND_TASK:
                 var obj = f.object_id
                 var task = f.task_id
+                var prefer = self._prefer.pop(obj, String())
                 if self._known(obj):
                     return
                 self._hold(obj)
                 if self._adopt(obj):
                     return
                 self._open_span(obj, task)
-                self._enqueue(_Task(obj, task, f^.take_payload()))
+                self._enqueue(
+                    _Task(obj, task, f^.take_payload(), prefer=prefer^)
+                )
                 self._stamp_queued(obj)
             elif f.kind == KIND_TASK_AFTER:
+                var prefer = self._prefer.pop(f.object_id, String())
                 if len(f.payload) < 9:
                     raise Error("truncated task-after")
                 var flags = f.payload[0]
@@ -1746,6 +1773,7 @@ struct Head(Movable):
                     many=many,
                     window=window,
                     keep=keep,
+                    prefer=prefer^,
                 )
             elif f.kind == KIND_TASK_MANY:
                 self._task_many(f^)
@@ -1852,6 +1880,23 @@ struct Head(Movable):
                 put_scalar[DType.uint64](
                     body, UInt64(1) if self._all_joined(g) else UInt64(0)
                 )
+                if f.object_id == 1:
+                    # Asked for the workers too (`Client.workers`): those
+                    # that take this driver's tasks of that group. A driver
+                    # asking for counts only sends object ID 0.
+                    var key = queue_key(self._hashes[i], g)
+                    var found = List[Int]()
+                    for j in range(len(self._roles)):
+                        if (
+                            self._roles[j] == ROLE_WORKER
+                            and self._wkey[j] == key
+                            and self._hosting[j] == 0
+                            and self._draining[j] == _DRAIN_NO
+                        ):
+                            found.append(j)
+                    put_scalar[DType.uint64](body, UInt64(len(found)))
+                    for j in found:
+                        body.extend(Span(self._worker_addr[j]))
                 self._conns[i].send(KIND_STATS, 0, 0, body)
             else:
                 raise Error("driver sent frame kind ", Int(f.kind))
@@ -2057,6 +2102,7 @@ struct Head(Movable):
     def _task_stream(mut self, var f: Frame) raises:
         """A `TaskStream`: queued like a task. Its items, the IDs after its
         own, are held as they arrive (`_stream_item`)."""
+        var prefer = self._prefer.pop(f.object_id, String())
         if len(f.payload) < 8:
             raise Error("truncated task-stream")
         var obj = f.object_id
@@ -2070,7 +2116,13 @@ struct Head(Movable):
         var task = f.task_id
         self._open_span(obj, task)
         self._enqueue(
-            _Task(obj, task, f^.take_payload(), kind=KIND_TASK_STREAM)
+            _Task(
+                obj,
+                task,
+                f^.take_payload(),
+                kind=KIND_TASK_STREAM,
+                prefer=prefer^,
+            )
         )
         self._stamp_queued(obj)
 
@@ -2496,6 +2548,8 @@ struct Head(Movable):
             var body = List[UInt8]()
             put_scalar[DType.uint64](body, n)
             put_scalar[DType.uint64](body, self._epoch)
+            # Its features: an older driver reads the two words above only.
+            put_scalar[DType.uint64](body, HEAD_READS_PREFER)
             self._conns[i].send(KIND_WELCOME, 0, 0, body)
         elif f.payload[0] == ROLE_WORKER:
             var n = len(f.payload)
@@ -2530,6 +2584,7 @@ struct Head(Movable):
             self._worker_addr[i] = List[UInt8](f.payload[9 : 9 + ADDR_SIZE])
             self._book_of[i] = len(self._book)
             self._book.append(self._worker_addr[i].copy())
+            self._worker_at[self._addr(i)] = i
         else:
             raise Error("unknown role ", Int(f.payload[0]))
 
@@ -2851,6 +2906,12 @@ struct Head(Movable):
                 # them. Those running finish, and their results are dropped.
                 self._purge(gone)
                 self._forget_spans(gone)
+                var unread = List[UInt64]()
+                for entry in self._prefer.items():
+                    if owner_of(entry.key) == gone:
+                        unread.append(entry.key)
+                for obj in unread:
+                    _ = self._prefer.pop(obj, String())
                 # A driver that's gone holds nothing.
                 var mine = List[UInt64]()
                 for entry in self._held.items():
@@ -2871,6 +2932,9 @@ struct Head(Movable):
                 _ = self._warned_at.pop(gone, 0)
         elif role == ROLE_WORKER:
             self._workers_lost += 1
+            var addr = self._addr(i)
+            if self._worker_at.get(addr, -1) == i:
+                _ = self._worker_at.pop(addr, -1)
             var g = self._group[i].copy()
             self._lost_in[g] = self._lost_in.get(g, 0) + 1
             if self._draining[i] != _DRAIN_NO:
@@ -3458,7 +3522,11 @@ struct Head(Movable):
                 var kind = KIND_TASK_MANY if t.many > 0 else KIND_TASK
                 if t.window >= 0:
                     kind = KIND_TASK_STREAM
-                self._enqueue(_Task(id, t.task_id, args^, kind=kind))
+                self._enqueue(
+                    _Task(
+                        id, t.task_id, args^, kind=kind, prefer=t.prefer.copy()
+                    )
+                )
                 self._stamp_queued(id)
             else:
                 # Some inputs live on workers: the worker that runs this task
@@ -3594,10 +3662,22 @@ struct Head(Movable):
 
     def _pick(self, q: _Queue, i: Int, depth: Int) -> Int:
         """Which of the next `LOOKAHEAD` queued tasks worker `i` takes: the
-        first that prefers its node, else the first that prefers no node or
-        a node with no free worker; -1 if every one is waiting for a free
-        worker on its own node, which then takes it."""
+        first that prefers worker `i` itself (`KIND_PREFER`), else the first
+        that prefers its node, else the first that prefers no node or a node
+        with no free worker; -1 if every one is waiting for a free worker on
+        its own node, which then takes it.
+
+        A worker with `r` slots free (`_room_for`) has the first `r` of
+        these tasks that prefer it kept for it: it takes them this round or
+        a later one of the same dispatch, and the others leave them. Any
+        other task preferring a worker, one with no slot free, gone or never
+        there, is placed as if it had no worker preference. A preferred node
+        counts as the task's node while a worker there is free
+        (`_free_on`), and above the node holding its inputs' bytes."""
         var fallback = -1
+        var local = -1
+        # Tasks so far kept for each preferred worker.
+        var kept = Dict[Int, Int]()
         var end = min(q.head + LOOKAHEAD, len(q.tasks))
         for k in range(q.head, end):
             if q.tasks[k].object_id in self._cancelled:
@@ -3606,17 +3686,55 @@ struct Head(Movable):
                 continue
             if self._driver_behind(q.tasks[k].object_id):
                 continue
+            if q.tasks[k].prefer:
+                ref prefer = q.tasks[k].prefer
+                var p = self._worker_at.get(prefer, -1)
+                if p >= 0:
+                    var n = kept.get(p, 0)
+                    if n < self._room_for(p, i, depth):
+                        if p == i:
+                            return k
+                        kept[p] = n + 1
+                        continue  # kept for its own worker
+                elif self._node[i] == prefer:
+                    if local < 0:
+                        local = k
+                    continue
+                elif self._free_on(prefer, i, depth):
+                    continue  # left for a free worker on its node
             ref want = q.tasks[k].node
             if want == "":
                 if fallback < 0:
                     fallback = k
-                if self._node[i] == "":
-                    return k
+                if self._node[i] == "" and local < 0:
+                    local = k
             elif want == self._node[i]:
-                return k
+                if local < 0:
+                    local = k
             elif fallback < 0 and not self._free_on(want, i, depth):
                 fallback = k
-        return fallback
+        return local if local >= 0 else fallback
+
+    def _room_for(self, j: Int, i: Int, depth: Int) -> Int:
+        """How many tasks preferring worker `j` it has room for, as worker
+        `i` looks at them in round `depth`: 0 unless `j` runs `i`'s program
+        and group, hosts no actor, isn't draining, and hasn't had its turn
+        of this dispatch yet (no fewer tasks in flight than `depth`); else
+        its slots free, the slots it admits less its tasks in flight, no
+        more than `_capacity` (which streams holding every slot lower)
+        allows. A task waiting in a worker's pipeline holds no slot."""
+        if j < 0 or j >= len(self._conns):
+            return 0
+        var n = len(self._inflight[j])
+        if (
+            self._roles[j] != ROLE_WORKER
+            or self._hosting[j] != 0
+            or self._wkey[j] != self._wkey[i]
+            or self._draining[j] != _DRAIN_NO
+            or n < depth
+        ):
+            return 0
+        return max(0, min(self._admit[j], self._capacity(j)) - n)
 
     def _free_on(self, node: String, i: Int, depth: Int) -> Bool:
         """Whether a worker on `node`, running worker `i`'s program, has no

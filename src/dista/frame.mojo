@@ -15,7 +15,7 @@ Every frame is a 4-byte little-endian length, then that many bytes:
 | 2 result | worker to head, head to driver | the encoded result |
 | 3 error | worker to head, head to driver | a UTF-8 message |
 | 4 hello | driver, worker or observer to head | role byte (`ROLE_*`), the registry hash u64 (an observer's is ignored); a worker adds its object server's address, then its slots u64 when not 1, or when it has a group, then its group as a length byte and the name |
-| 5 welcome | head to driver | the driver's number, u64, then the head's epoch, u64 |
+| 5 welcome | head to driver | the driver's number, u64, then the head's epoch, u64, then its features u64 (`HEAD_READS_PREFER`; an older head sends none) |
 | 6 task-after | driver to head | flags byte (`GATHER`, `WITH_VALUE`, `MANY`, `STREAM`), with `MANY` the result count u64 (its top bit `KEEP_ON_WORKER`) or with `STREAM` the window u64, count u64, then that many object IDs; with `WITH_VALUE`, a length u64 and the encoded value |
 | 7 stored | worker to head | the result's size, u64: it stayed on the worker |
 | 8 located | head to driver | the address of the worker holding the result |
@@ -23,7 +23,7 @@ Every frame is a 4-byte little-endian length, then that many bytes:
 | 10 task-inputs | head to worker | flags byte, count u64, then per input a tag byte, its object ID, then for tag 0 a length u64 and the bytes, or for tag 1 its location; with `WITH_VALUE`, a length u64 and the value |
 | 11 release | driver to head | none: the driver is done with this object |
 | 12 free | head to worker | none: delete this object |
-| 13 stats | driver to head, head to driver | none, or a worker group's name; the reply is five u64 counts (see `HeadStats`), then that group's slots u64 (no group's for none) and 1 if no more of its workers can join, else 0, u64 (see `GroupSlots`; an older head sends the five counts only) |
+| 13 stats | driver to head, head to driver | none, or a worker group's name; the reply is five u64 counts (see `HeadStats`), then that group's slots u64 (no group's for none) and 1 if no more of its workers can join, else 0, u64 (see `GroupSlots`; an older head sends the five counts only); asked with object ID 1, a newer head adds a count u64 and that many worker addresses, the workers that take that group's tasks (`Client.workers`) |
 | 14 holding | worker to head, on rejoining | count u64, then per object its ID u64 and its location |
 | 15 claim | driver to head, on resuming | none: this driver still holds this object, which lives on a worker |
 | 16 resumed | driver to head | none: this driver has restored, claimed or resubmitted everything |
@@ -50,6 +50,7 @@ Every frame is a 4-byte little-endian length, then that many bytes:
 | 37 credit | driver to head, head to the stream's worker | how many of the stream's items the driver has taken, u64, a running total; the object ID is the stream's |
 | 38 stream-stop | head to the stream's worker | none: the stream's task's next `put` raises "cancelled" |
 | 39 groups | driver to head, after its welcome | count u64, then per task its ID u64 and its worker group's name, a length byte and the bytes; sent only by a registry with a group |
+| 40 prefer | driver to head, just before a task, task-after or task-stream frame of the same object ID | a worker's `ip:port` or a node's name, UTF-8: where that task should run when there is room (see `KIND_PREFER`) |
 
 A worker started with `DISTA_GROUP` is in that group, and a task whose type
 names a group (`group=`) runs only on a worker of it; a task with none, only
@@ -213,6 +214,19 @@ comptime KIND_GROUPS: UInt8 = 39
 """Driver to head, once after its welcome: which of its tasks run in which
 worker group. Count u64, then per task its ID u64, a length byte and the
 group's name. A registry with no group sends none."""
+comptime KIND_PREFER: UInt8 = 40
+"""Driver to head, just before the task, task-after or task-stream frame of
+the same object ID: where that task should run when there is room, a
+worker's `ip:port` or a node's name, UTF-8, at most `MAX_PREFER` bytes. A
+preference, not a pin: the head places the task as usual when it can't be
+honoured. Sent only to a head whose welcome has `HEAD_READS_PREFER`, since
+an older head drops a driver for a kind it doesn't know; a task without a
+preference sends none."""
+comptime MAX_PREFER = 255
+"""The longest placement preference a driver may send, in bytes."""
+comptime HEAD_READS_PREFER: UInt64 = 1
+"""A bit of the features word after the epoch in a driver's welcome: this
+head reads `KIND_PREFER`. An older head's welcome has no features word."""
 comptime GATHER: UInt8 = 1
 """Task-after and task-inputs flag: the inputs gather into a `Seq`."""
 comptime WITH_VALUE: UInt8 = 2

@@ -45,6 +45,10 @@ from dista.frame import (
     KIND_TASK_AFTER,
     KIND_TASK_MANY,
     KIND_TASK_STREAM,
+    KIND_PREFER,
+    HEAD_READS_PREFER,
+    MAX_PREFER,
+    ADDR_SIZE,
     GATHER,
     WITH_VALUE,
     MANY,
@@ -492,9 +496,10 @@ def _hello(s: Stream, role: UInt8, registry_hash: UInt64) raises -> UInt64:
 
 def _welcome(
     s: Stream, role: UInt8, registry_hash: UInt64
-) raises -> Tuple[UInt64, UInt64]:
-    """Introduces a driver to the head and returns its driver number and the
-    head's epoch (0 from a head that sends none)."""
+) raises -> Tuple[UInt64, UInt64, UInt64]:
+    """Introduces a driver to the head and returns its driver number, the
+    head's epoch (0 from a head that sends none) and its features (0 from a
+    head that sends none)."""
     write_frame(s, KIND_HELLO, 0, 0, _hello_payload(role, registry_hash))
     var f = read_frame(s)
     if not f:
@@ -512,7 +517,17 @@ def _welcome(
     var epoch = UInt64(0)
     if len(frame.payload) >= 16:
         epoch = get_scalar[DType.uint64](frame.payload, pos)
-    return (n, epoch)
+    return (n, epoch, _features_of(frame.payload))
+
+
+def _features_of(welcome: List[UInt8]) raises -> UInt64:
+    """The features word in a welcome's payload (`HEAD_READS_PREFER`), after
+    the driver's number and the epoch; 0 from an older head, which sends
+    none."""
+    if len(welcome) < 24:
+        return 0
+    var pos = 16
+    return get_scalar[DType.uint64](welcome, pos)
 
 
 struct Client(Movable):
@@ -578,6 +593,14 @@ struct Client(Movable):
     var _groups: List[UInt8]
     """The registry's groups frame, sent after each welcome; empty, and not
     sent, for a registry with no group."""
+    var _features: UInt64
+    """The features the head's welcome named (`HEAD_READS_PREFER`); 0 for an
+    older head. Read again from a restarted head's welcome."""
+    var _prefers: Dict[UInt64, String]
+    """Each unsettled submission's placement preference, if it has one: sent
+    again with it to a restarted head."""
+    var _workers: Optional[List[String]]
+    """The workers of the last workers reply; None from an older head."""
 
     def __init__(
         out self,
@@ -602,6 +625,9 @@ struct Client(Movable):
         self._groups = groups^
         self._driver = w[0]
         self._epoch = w[1]
+        self._features = w[2]
+        self._prefers = Dict[UInt64, String]()
+        self._workers = None
         self._refusal = String()
         self._head = head^
         self._hash = registry_hash
@@ -647,8 +673,16 @@ struct Client(Movable):
         self._counter += 1
         return (self._driver << DRIVER_SHIFT) | self._counter
 
-    def remote[T: TaskLike](mut self, arg: T.A) raises -> ObjectRef[T.R]:
-        """Submits task `T` on `arg` and returns a handle to its result."""
+    def remote[
+        T: TaskLike
+    ](mut self, arg: T.A, *, prefer: String = "") raises -> ObjectRef[T.R]:
+        """Submits task `T` on `arg` and returns a handle to its result.
+
+        `prefer` names a worker, by its `ip:port` (as `workers` gives), or a
+        node, where the head runs the task when it has room there; it's
+        placed as usual otherwise, so it never waits or fails for it. An
+        older head, which can't read it, ignores it.
+        """
         if T.is_many():
             raise Error(T.name(), " has several results: use remote_many")
         if T.is_stream():
@@ -657,47 +691,62 @@ struct Client(Movable):
         var args = List[UInt8]()
         encode(arg, args)
         var id = self._new_id()
-        self._submit(id, KIND_TASK, T.id(), args^, List[UInt64]())
+        self._submit(id, KIND_TASK, T.id(), args^, List[UInt64](), prefer)
         return ObjectRef[T.R](id)
 
-    def remote[T: Task2Like](mut self, a: T.A, b: T.B) raises -> ObjectRef[T.R]:
-        """Submits task `T`, a `Task2`, on `a` and `b`."""
+    def remote[
+        T: Task2Like
+    ](mut self, a: T.A, b: T.B, *, prefer: String = "") raises -> ObjectRef[
+        T.R
+    ]:
+        """Submits task `T`, a `Task2`, on `a` and `b`; `prefer` as for the
+        first form."""
         if T.arity() != 2:
             raise Error(T.name(), " takes ", T.arity(), " arguments, not 2")
         var args = List[UInt8]()
         encode(a, args)
         encode(b, args)
         var id = self._new_id()
-        self._submit(id, KIND_TASK, T.id(), args^, List[UInt64]())
+        self._submit(id, KIND_TASK, T.id(), args^, List[UInt64](), prefer)
         return ObjectRef[T.R](id)
 
     def remote[
         T: Task3Like
-    ](mut self, a: T.A, b: T.B, c: T.C) raises -> ObjectRef[T.R]:
-        """Submits task `T`, a `Task3`, on `a`, `b` and `c`."""
+    ](
+        mut self, a: T.A, b: T.B, c: T.C, *, prefer: String = ""
+    ) raises -> ObjectRef[T.R]:
+        """Submits task `T`, a `Task3`, on `a`, `b` and `c`; `prefer` as for
+        the first form."""
         var args = List[UInt8]()
         encode(a, args)
         encode(b, args)
         encode(c, args)
         var id = self._new_id()
-        self._submit(id, KIND_TASK, T.id(), args^, List[UInt64]())
+        self._submit(id, KIND_TASK, T.id(), args^, List[UInt64](), prefer)
         return ObjectRef[T.R](id)
 
     def remote[
         T: TaskLike
-    ](mut self, arg: ObjectRef[T.A]) raises -> ObjectRef[T.R]:
-        """Submits task `T` to run on another task's result, once it exists."""
+    ](
+        mut self, arg: ObjectRef[T.A], *, prefer: String = ""
+    ) raises -> ObjectRef[T.R]:
+        """Submits task `T` to run on another task's result, once it exists;
+        `prefer` as for the first form, and above the node holding the
+        input."""
         if T.is_stream():
             raise Error(T.name(), " is a stream: use stream")
         _one_argument[T]()
-        return self._submit_after[T.R](T.id(), [arg.id], False)
+        return self._submit_after[T.R](T.id(), [arg.id], False, prefer=prefer)
 
     def remote[
         X: AnyType, //, T: TaskLike
-    ](mut self, args: List[ObjectRef[X]]) raises -> ObjectRef[T.R]:
+    ](
+        mut self, args: List[ObjectRef[X]], *, prefer: String = ""
+    ) raises -> ObjectRef[T.R]:
         """Submits task `T`, which takes a `Seq[X]`, to run on these results.
 
         The task runs once every result exists, and receives them in order.
+        `prefer` as for the first form.
         """
         comptime assert (
             reflect[T.A].base_name() == "Seq"
@@ -705,13 +754,16 @@ struct Client(Movable):
         var deps = List[UInt64](capacity=len(args))
         for r in args:
             deps.append(r.id)
-        return self._submit_after[T.R](T.id(), deps, True)
+        return self._submit_after[T.R](T.id(), deps, True, prefer=prefer)
 
     def remote[
         X: AnyType, //, T: TaskLike
-    ](mut self, arg: T.A, args: List[ObjectRef[X]]) raises -> ObjectRef[T.R]:
+    ](
+        mut self, arg: T.A, args: List[ObjectRef[X]], *, prefer: String = ""
+    ) raises -> ObjectRef[T.R]:
         """Submits task `T`, a `TaskWith`, on `arg` and these results: it runs
-        once every result exists, and receives them in order as a `Seq`."""
+        once every result exists, and receives them in order as a `Seq`.
+        `prefer` as for the first form."""
         comptime assert (
             reflect[T].base_name() == "TaskWith"
         ), "a task given a value and a list of ObjectRefs must be a TaskWith"
@@ -720,7 +772,7 @@ struct Client(Movable):
         var deps = List[UInt64](capacity=len(args))
         for r in args:
             deps.append(r.id)
-        return self._submit_after[T.R](T.id(), deps, True, value)
+        return self._submit_after[T.R](T.id(), deps, True, value, prefer)
 
     def remote_many[
         T: ManyLike
@@ -814,13 +866,16 @@ struct Client(Movable):
 
     def stream[
         T: StreamLike
-    ](mut self, arg: T.A, window: Int = 16) raises -> StreamRef[T.Item]:
+    ](
+        mut self, arg: T.A, window: Int = 16, *, prefer: String = ""
+    ) raises -> StreamRef[T.Item]:
         """Submits task `T`, a `TaskStream`, on `arg`, and returns a handle
         to read its items with `next`, each an object of its own.
 
         `window` is how many items the task may put that `next` hasn't
         returned (0, any): its `put` waits while that many are unread. The
         stream's ID and the `ITEMS_PER_STREAM` after it are its own.
+        `prefer` names a worker or a node to run it on, as for `remote`.
 
         A stream that hasn't ended when the head restarts fails with
         "stream interrupted: the head restarted", after the items that had
@@ -835,16 +890,23 @@ struct Client(Movable):
         # Item `k` is `id + 1 + k`: no other object takes those IDs.
         self._counter += UInt64(ITEMS_PER_STREAM)
         self._streams[id] = True
-        self._submit(id, KIND_TASK_STREAM, T.id(), body^, List[UInt64]())
+        self._submit(
+            id, KIND_TASK_STREAM, T.id(), body^, List[UInt64](), prefer
+        )
         return StreamRef[T.Item](id, window)
 
     def stream[
         T: StreamLike
-    ](mut self, arg: ObjectRef[T.A], window: Int = 16) raises -> StreamRef[
-        T.Item
-    ]:
+    ](
+        mut self,
+        arg: ObjectRef[T.A],
+        window: Int = 16,
+        *,
+        prefer: String = "",
+    ) raises -> StreamRef[T.Item]:
         """Submits task `T`, a `TaskStream`, to run on another task's result
-        once it exists: a task-after with the `STREAM` flag."""
+        once it exists: a task-after with the `STREAM` flag. `prefer` as for
+        the first form."""
         if window < 0:
             raise Error("a stream's window can't be negative, got ", window)
         var body: List[UInt8] = [STREAM]
@@ -854,7 +916,7 @@ struct Client(Movable):
         var id = self._new_id()
         self._counter += UInt64(ITEMS_PER_STREAM)
         self._streams[id] = True
-        self._submit(id, KIND_TASK_AFTER, T.id(), body^, [arg.id])
+        self._submit(id, KIND_TASK_AFTER, T.id(), body^, [arg.id], prefer)
         return StreamRef[T.Item](id, window)
 
     def next[
@@ -1001,6 +1063,7 @@ struct Client(Movable):
         deps: List[UInt64],
         gather: Bool,
         value: List[UInt8] = List[UInt8](),
+        prefer: String = String(),
     ) raises -> ObjectRef[R]:
         var flags = GATHER if gather else UInt8(0)
         if len(value) > 0:
@@ -1013,7 +1076,7 @@ struct Client(Movable):
             put_scalar[DType.uint64](body, UInt64(len(value)))
             body.extend(value.copy())
         var id = self._new_id()
-        self._submit(id, KIND_TASK_AFTER, task_id, body^, deps.copy())
+        self._submit(id, KIND_TASK_AFTER, task_id, body^, deps.copy(), prefer)
         return ObjectRef[R](id)
 
     def _submit(
@@ -1023,16 +1086,27 @@ struct Client(Movable):
         task_id: UInt64,
         var payload: List[UInt8],
         var deps: List[UInt64],
+        prefer: String = String(),
     ) raises:
         # Refused here, before it's recorded: no frame carries it.
         check_payload(len(payload))
+        if prefer.byte_length() > MAX_PREFER:
+            raise Error(
+                "a task's preference is at most ",
+                MAX_PREFER,
+                " bytes, got ",
+                prefer.byte_length(),
+            )
         self._flush_releases()
         for d in deps:
             self._dependents[d] = self._dependents.get(d, 0) + 1
         self._live[id] = True
         self._subs[id] = _Submission(kind, task_id, payload^, deps^)
+        if prefer:
+            self._prefers[id] = prefer
         var sent = True
         var out = List[UInt8]()
+        self._append_prefer(out, id)
         append_frame(out, kind, id, task_id, self._subs[id].payload)
         try:
             self._write(out)
@@ -1041,6 +1115,20 @@ struct Client(Movable):
         if not sent:
             # Resuming resends this submission with the rest.
             self._resume(Error("lost the head while submitting"))
+
+    def _append_prefer(mut self, mut out: List[UInt8], id: UInt64) raises:
+        """Appends submission `id`'s preference frame, if it has one and the
+        head reads it; an older head would drop this driver for the kind,
+        so it gets none, and places the task as it would any other."""
+        if id not in self._prefers or not (self._features & HEAD_READS_PREFER):
+            return
+        append_frame(
+            out,
+            KIND_PREFER,
+            id,
+            0,
+            List[UInt8](self._prefers[id].as_bytes()),
+        )
 
     def _send(mut self, kind: UInt8, id: UInt64, payload: List[UInt8]) raises:
         """Sends a frame to the head, resuming with a new head if it's gone."""
@@ -1079,6 +1167,7 @@ struct Client(Movable):
     def _settle(mut self, id: UInt64):
         """`id`'s task is done: it no longer needs its inputs kept."""
         var sub = self._subs.pop(id, _Submission(0, 0, [], []))
+        _ = self._prefers.pop(id, String())
         for d in sub.deps:
             var n = self._dependents.get(d, 0) - 1
             if n > 0:
@@ -1177,6 +1266,8 @@ struct Client(Movable):
             raise Error(self._refusal)
         if not f or f.value().kind != KIND_WELCOME:
             raise Error("the restarted head didn't welcome this driver back")
+        # The restarted head may be another version.
+        self._features = _features_of(f.value().payload)
         if len(self._groups) > 0:
             write_frame(self._head, KIND_GROUPS, 0, 0, self._groups)
         # Oldest first, so every task's inputs are back before it is, and
@@ -1206,8 +1297,11 @@ struct Client(Movable):
             if self._replay_held(id):
                 pass
             elif id in self._subs:
+                var out = List[UInt8]()
+                self._append_prefer(out, id)
                 ref sub = self._subs[id]
-                write_frame(self._head, sub.kind, id, sub.task_id, sub.payload)
+                append_frame(out, sub.kind, id, sub.task_id, sub.payload)
+                self._head.write_all(out)
                 continue
             if id in self._kept_calls:
                 # Answered, but no checkpoint includes it: the restored actor
@@ -1357,6 +1451,17 @@ struct Client(Movable):
                 var slots = Int(get_scalar[DType.uint64](frame.payload, pos))
                 var fixed = get_scalar[DType.uint64](frame.payload, pos)
                 self._group_slots = GroupSlots(slots, fixed == 1)
+            self._workers = None
+            if len(frame.payload) >= pos + 8:
+                # Asked with object ID 1: the workers, each an address.
+                var n = Int(get_scalar[DType.uint64](frame.payload, pos))
+                if n < 0 or n > (len(frame.payload) - pos) // ADDR_SIZE:
+                    raise Error("a stats reply with a bad worker count ", n)
+                var found = List[String](capacity=n)
+                for _ in range(n):
+                    var a = decode_addr(frame.payload, pos)
+                    found.append(addr_key(a[0], a[1]))
+                self._workers = found^
         else:
             raise Error("driver got frame kind ", Int(frame.kind))
 
@@ -1598,18 +1703,32 @@ struct Client(Movable):
         self._ask_stats(group)
         return self._group_slots.copy()
 
-    def _ask_stats(mut self, group: String) raises:
-        """Sends a stats frame naming `group` and reads until its reply."""
+    def workers(mut self, group: String = "") raises -> List[String]:
+        """The workers that take this program's tasks of worker group
+        `group` ("" for none), each by its object server's `ip:port`: what
+        `prefer` names a worker by. Workers hosting an actor or draining
+        are left out. Empty from a head older than this question, which
+        sends none. Frames that arrive first are kept."""
+        self._ask_stats(group, workers=True)
+        if not self._workers:
+            return List[String]()
+        return self._workers.value().copy()
+
+    def _ask_stats(mut self, group: String, workers: Bool = False) raises:
+        """Sends a stats frame naming `group` and reads until its reply; with
+        `workers`, object ID 1, which asks for the workers too."""
         self._stats = None
+        self._workers = None
         var body = List[UInt8](group.as_bytes())
-        self._send(KIND_STATS, 0, body)
+        var ask = UInt64(1) if workers else UInt64(0)
+        self._send(KIND_STATS, ask, body)
         var asked = self._resumes
         while not self._stats:
             self._read_one()
             if self._resumes != asked:
                 # The head that was asked is gone: ask the new one.
                 asked = self._resumes
-                self._send(KIND_STATS, 0, body)
+                self._send(KIND_STATS, ask, body)
 
     def spans(mut self) raises -> List[TaskSpan]:
         """Every task this driver submitted that has finished, with its

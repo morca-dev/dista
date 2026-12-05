@@ -29,6 +29,7 @@ from dista.codec import put_scalar
 from dista.conn import Conn
 from dista.frame import (
     KIND_GROUPS,
+    KIND_PREFER,
     KIND_HELLO,
     ROLE_DRIVER,
     Frame,
@@ -121,7 +122,7 @@ def target(data: List[UInt8]) raises:
     while pos + 5 <= len(data):
         var who = Int(data[pos] & 1)
         var hang_up = (data[pos] & 2) != 0
-        var kind = data[pos + 1] % (KIND_GROUPS + 1)
+        var kind = data[pos + 1] % (KIND_PREFER + 1)
         var obj = (UInt64(1) << DRIVER_SHIFT) | UInt64(data[pos + 2] % 16)
         # A task type, or with the top bit set an object, as a stream's
         # item frames carry their stream's ID.

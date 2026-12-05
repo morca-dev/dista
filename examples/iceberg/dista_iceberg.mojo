@@ -27,10 +27,10 @@ next to this one.
 Placement: `rendezvous_owner` picks, for a file path, the worker that should
 read it, by rendezvous (highest random weight) hashing, so the same worker
 reads the same file every time and losing or adding a worker moves only the
-files it owned. dista has no way yet to ask for a worker or node when
-submitting a task: the head places a task by where its inputs' bytes are,
-and a split's input is a value. So the splits are placed by the scheduler,
-and `split_owner` says where each would go once such a hook exists.
+files it owned. `start_scan` asks the head for the workers (`rt.workers`)
+and submits each split preferring its `split_owner`
+(`rt.stream(..., prefer=...)`): the head runs it there while that worker has
+a slot free, and on another worker otherwise.
 """
 
 from arrow_mlake import RecordBatch
@@ -343,10 +343,23 @@ struct DistributedScan(Movable):
     """The splits' streams that haven't ended."""
     var batches: Int
     """How many batch refs `next` has returned."""
+    var ids: List[UInt64]
+    """Each split's stream ID, in the order of the splits given."""
+    var owners: List[String]
+    """Each split's preferred worker (`split_owner`), as `ip:port`, in the
+    order of the splits given; "" where it had none."""
 
-    def __init__(out self, var streams: List[StreamRef[RecordBatch]]):
+    def __init__(
+        out self,
+        var streams: List[StreamRef[RecordBatch]],
+        var owners: List[String],
+    ):
+        self.ids = List[UInt64](capacity=len(streams))
+        for s in streams:
+            self.ids.append(s.id)
         self.streams = streams^
         self.batches = 0
+        self.owners = owners^
 
     def next[
         *Ts: TaskLike
@@ -382,13 +395,31 @@ struct DistributedScan(Movable):
 def start_scan[
     *Ts: TaskLike
 ](
-    mut rt: Runtime[*Ts], var splits: List[ScanSplit], window: Int = 4
+    mut rt: Runtime[*Ts],
+    var splits: List[ScanSplit],
+    window: Int = 4,
+    place: Bool = True,
 ) raises -> DistributedScan:
     """Starts one `ScanSplitStream` per split and returns the scan to read
     with `next`. Each split may put `window` batches its reader hasn't
     taken before it waits, so the batches in flight are about `window`
-    times the splits running, however large the table."""
+    times the splits running, however large the table.
+
+    With `place`, each split prefers its `split_owner` among the workers
+    the head has now (`rt.workers`), so the same worker reads the same
+    files on every scan while the workers stay the same. A preference,
+    not a pin: a split whose owner has no slot free, or is gone, runs on
+    another worker. Without it, or from a head too old to list its
+    workers, the scheduler places the splits on whichever worker is free.
+    """
+    var workers = List[String]()
+    if place:
+        workers = rt.workers(String(ScanSplitStream.group_name()))
     var streams = List[StreamRef[RecordBatch]](capacity=len(splits))
+    var owners = List[String](capacity=len(splits))
     for s in splits:
-        streams.append(rt.stream[ScanSplitStream](s, window))
-    return DistributedScan(streams^)
+        var w = split_owner(s, workers)
+        var owner = workers[w] if w >= 0 else String()
+        streams.append(rt.stream[ScanSplitStream](s, window, prefer=owner))
+        owners.append(owner^)
+    return DistributedScan(streams^, owners^)

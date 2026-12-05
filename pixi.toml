@@ -43,6 +43,7 @@ test-head-drivers = { cmd = "sh scripts/test.sh test_head_drivers" }
 test-scale = { cmd = "sh scripts/test.sh test_scale" }
 test-executors = { cmd = "sh scripts/test.sh test_executors" }
 test-slots = { cmd = "sh scripts/test.sh test_slots" }
+test-prefer = { cmd = "sh scripts/test.sh test_prefer" }
 test-libc-abi = { cmd = "scripts/mojo-build.sh -I src $DEP_INC tests/test_libc_abi.mojo -o build/test-libc-abi && ./build/test-libc-abi" }
 test-sizing = { cmd = "sh scripts/test.sh test_sizing" }
 test-cluster = { cmd = "tests/cluster.sh" }
