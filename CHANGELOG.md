@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`examples/iceberg`:** distributed Iceberg scans by splits of similar size, each read as a stream of batches, with a test and a benchmark (`pixi run -e data bench-iceberg-scan`).
+
 ## [0.8.1] - 2026-12-02
 
 ### Changed

@@ -157,14 +157,20 @@ libcurl = ">=8,<9"
 libsqlite = ">=3.45,<4"
 libpq = ">=16,<19"
 
+# examples/iceberg holds the distributed Iceberg scan's module, which
+# tests/test_iceberg_scan.mojo, its example and its benchmark import.
 [feature.data.activation.env]
-DEP_INC = "-I ../memory-region.mojo/src -I ../arrow-mlake.mojo/src -I ../parquet.mojo/src -I ../parquet.mojo/full/src -I ../threads.mojo/src -I ../threads.mojo/compat -I ../thrift.mojo/src -I ../hashes.mojo/src -I ../snappy.mojo/src -I ../deflate.mojo/src -I ../avro.mojo/src -I ../roaring.mojo/src -I ../objectstore.mojo/src -I ../zstd.mojo/src -I ../lz4.mojo/src -I ../brotli.mojo/src -I ../sqlite.mojo -I ../postgres.mojo/src -I ../iceberg.mojo/src"
+DEP_INC = "-I examples/iceberg -I ../memory-region.mojo/src -I ../arrow-mlake.mojo/src -I ../parquet.mojo/src -I ../parquet.mojo/full/src -I ../threads.mojo/src -I ../threads.mojo/compat -I ../thrift.mojo/src -I ../hashes.mojo/src -I ../snappy.mojo/src -I ../deflate.mojo/src -I ../avro.mojo/src -I ../roaring.mojo/src -I ../objectstore.mojo/src -I ../zstd.mojo/src -I ../lz4.mojo/src -I ../brotli.mojo/src -I ../sqlite.mojo -I ../postgres.mojo/src -I ../iceberg.mojo/src"
 
 [feature.data.tasks]
 test-parquet = { cmd = "scripts/mojo-build.sh -I src $DEP_INC tests/test_parquet_tasks.mojo -o build/test-parquet && ./build/test-parquet" }
 test-iceberg = { cmd = "scripts/mojo-build.sh -I src $DEP_INC tests/test_iceberg_scan.mojo -o build/test-iceberg && ./build/test-iceberg" }
 build-data-tests = { cmd = "scripts/build-tests.sh tests/test_parquet_tasks.mojo tests/test_iceberg_scan.mojo" }
 test-data = { depends-on = ["build-data-tests", "test-parquet", "test-iceberg"] }
+# A distributed Iceberg scan by splits (examples/iceberg/README.md): the
+# example, and wall time against worker count.
+example-iceberg-scan = { cmd = "scripts/mojo-build.sh -I src $DEP_INC examples/iceberg/scan.mojo -o build/example-iceberg-scan && ./build/example-iceberg-scan" }
+bench-iceberg-scan = { cmd = "scripts/mojo-build.sh -I src $DEP_INC bench/iceberg_scan.mojo -o build/bench-iceberg-scan && ./build/bench-iceberg-scan" }
 bench-readpath = { cmd = "scripts/mojo-build.sh -I src $DEP_INC bench/readpath.mojo -o build/readpath && ./build/readpath" }
 # The shuffle benchmark's dista programs (bench/shuffle/README.md): by hand,
 # and as a flow with 16 and 64 partitions.
