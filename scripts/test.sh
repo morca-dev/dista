@@ -22,9 +22,8 @@
 #   socket calls as Mosaad-M/tcp does, in one program with dista's own, and
 #   must fail to build if the two disagree. In a binary with every test, a
 #   clash would break all of them, or be hidden by another file's declaration.
-# - tests/test_parquet_tasks.mojo, tests/test_iceberg_scan.mojo and
-#   tests/test_iceberg_splits.mojo: they need the data environment
-#   (`pixi run -e data test-parquet`, `test-iceberg`, `test-iceberg-splits`).
+# - tests/test_parquet_tasks.mojo and tests/test_iceberg_scan.mojo: they need
+#   the data environment (`pixi run -e data test-parquet`, `test-iceberg`).
 #
 # The tests are registered by name here, each `def test_...` at column 0,
 # not found with `__functions_in_module()`: in a module that is imported,
@@ -51,7 +50,7 @@ main=$gen/multicall_tests_main.mojo
 tests=""
 for f in tests/test_*.mojo; do
     case "$f" in
-    tests/test_head_loop.mojo | tests/test_libc_abi.mojo | tests/test_parquet_tasks.mojo | tests/test_iceberg_scan.mojo | tests/test_iceberg_splits.mojo) ;;
+    tests/test_head_loop.mojo | tests/test_libc_abi.mojo | tests/test_parquet_tasks.mojo | tests/test_iceberg_scan.mojo) ;;
     *) tests="$tests $f" ;;
     esac
 done

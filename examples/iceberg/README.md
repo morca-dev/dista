@@ -9,14 +9,14 @@ doesn't depend on iceberg.mojo.
 - [scan.mojo](scan.mojo): an example that scans a table both ways below.
 - [demo_table.mojo](demo_table.mojo): writes the tables the example, the
   test and the benchmark scan.
-- [../../tests/test_iceberg_splits.mojo](../../tests/test_iceberg_splits.mojo):
+- [../../tests/test_iceberg_scan.mojo](../../tests/test_iceberg_scan.mojo):
   every scan equals one process's, deletes and filters included.
 - [../../bench/iceberg_scan.mojo](../../bench/iceberg_scan.mojo): wall time
   against worker count.
 
 ```
 pixi run -e data example-iceberg-scan
-pixi run -e data test-iceberg-splits
+pixi run -e data test-iceberg
 pixi run -e data bench-iceberg-scan
 ```
 
