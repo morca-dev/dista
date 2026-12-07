@@ -89,7 +89,7 @@ extra-args = ["-I", "$PREFIX/lib/mojo"]
 mojo-compiler = "==1.3.0.dev2026120205"
 arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "bf3810d9369bf6cd712962d3f58743e11a3b7bc6" }
 memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", rev = "cbf7f6ab22f8882c210e9f66c04154d74f9257b7" }
-objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "b13e1538651c9051ca26f0240ea0841add67ac7d" }
+objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "6f22c25681697d2280432f73d0e6b32293465bc7" }
 threads-mojo = { git = "https://github.com/magmalake/threads.mojo", rev = "ab965180c3d6f54c6a371e794b7a782c00fe12d6" }
 
 [package.build-dependencies]
@@ -99,7 +99,7 @@ mojo-compiler = "==1.3.0.dev2026120205"
 mojo-compiler = "==1.3.0.dev2026120205"
 arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "bf3810d9369bf6cd712962d3f58743e11a3b7bc6" }
 memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", rev = "cbf7f6ab22f8882c210e9f66c04154d74f9257b7" }
-objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "b13e1538651c9051ca26f0240ea0841add67ac7d" }
+objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "6f22c25681697d2280432f73d0e6b32293465bc7" }
 threads-mojo = { git = "https://github.com/magmalake/threads.mojo", rev = "ab965180c3d6f54c6a371e794b7a782c00fe12d6" }
 
 # One toolchain: the tin, its tests and every consumer use the same Mojo
@@ -117,7 +117,7 @@ memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", 
 arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "bf3810d9369bf6cd712962d3f58743e11a3b7bc6" }
 # objectstore writes actor checkpoints to DISTA_CHECKPOINT_URI, a local
 # directory or s3://. The same revision as the data environment's.
-objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "b13e1538651c9051ca26f0240ea0841add67ac7d" }
+objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "6f22c25681697d2280432f73d0e6b32293465bc7" }
 # threads runs a worker's tasks on DISTA_WORKER_SLOTS threads.
 threads-mojo = { git = "https://github.com/magmalake/threads.mojo", rev = "ab965180c3d6f54c6a371e794b7a782c00fe12d6" }
 
@@ -148,7 +148,7 @@ format-check = { cmd = "mojo format src tests bench examples deploy fuzz cli && 
 # the package is what installs the C shim each one links.
 [feature.data.dependencies]
 mojo-compiler = "==1.3.0.dev2026120205"
-objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "b13e1538651c9051ca26f0240ea0841add67ac7d" }
+objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "6f22c25681697d2280432f73d0e6b32293465bc7" }
 zstd-mojo = { git = "https://github.com/magmalake/zstd.mojo", rev = "eb95f95d69e72f32bcf667ce3b52d2956e483df6" }
 lz4-mojo = { git = "https://github.com/magmalake/lz4.mojo", rev = "3a055646ad0b204f2c2e6cc9f5a9add217996bf1" }
 brotli-mojo = { git = "https://github.com/magmalake/brotli.mojo", rev = "3a20dd9ec1822b43d1bf3e1b22792c3200a74b63" }
