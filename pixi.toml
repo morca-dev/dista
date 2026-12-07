@@ -87,7 +87,7 @@ extra-args = ["-I", "$PREFIX/lib/mojo"]
 
 [package.host-dependencies]
 mojo-compiler = "==1.3.0.dev2026120205"
-arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "7e8bc3d59553094935046abb0ff18b1235e61416" }
+arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "bf3810d9369bf6cd712962d3f58743e11a3b7bc6" }
 memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", rev = "cbf7f6ab22f8882c210e9f66c04154d74f9257b7" }
 objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "b13e1538651c9051ca26f0240ea0841add67ac7d" }
 threads-mojo = { git = "https://github.com/magmalake/threads.mojo", rev = "ab965180c3d6f54c6a371e794b7a782c00fe12d6" }
@@ -97,7 +97,7 @@ mojo-compiler = "==1.3.0.dev2026120205"
 
 [package.run-dependencies]
 mojo-compiler = "==1.3.0.dev2026120205"
-arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "7e8bc3d59553094935046abb0ff18b1235e61416" }
+arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "bf3810d9369bf6cd712962d3f58743e11a3b7bc6" }
 memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", rev = "cbf7f6ab22f8882c210e9f66c04154d74f9257b7" }
 objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "b13e1538651c9051ca26f0240ea0841add67ac7d" }
 threads-mojo = { git = "https://github.com/magmalake/threads.mojo", rev = "ab965180c3d6f54c6a371e794b7a782c00fe12d6" }
@@ -114,7 +114,7 @@ mojo-compiler = "==1.3.0.dev2026120205"
 memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", rev = "cbf7f6ab22f8882c210e9f66c04154d74f9257b7" }
 # arrow-mlake carries columnar results: a task can take or return a
 # RecordBatch, and it travels as an Arrow IPC stream.
-arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "7e8bc3d59553094935046abb0ff18b1235e61416" }
+arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "bf3810d9369bf6cd712962d3f58743e11a3b7bc6" }
 # objectstore writes actor checkpoints to DISTA_CHECKPOINT_URI, a local
 # directory or s3://. The same revision as the data environment's.
 objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "b13e1538651c9051ca26f0240ea0841add67ac7d" }
