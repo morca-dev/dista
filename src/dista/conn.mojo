@@ -259,7 +259,8 @@ struct Conn(Movable):
         if self._in_pos == len(self._in):
             self._in.clear()
         else:
-            self._in = List[UInt8](Span(self._in)[self._in_pos :])
+            var rest = List[UInt8](Span(self._in)[self._in_pos :])
+            self._in = rest^
         self._in_pos = 0
 
     def send(
