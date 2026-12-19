@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-19
+
+### Changed
+
+- Pins arrow-mlake-mojo 0.5.1, brotli-mojo 0.2.4, encoder-mojo 0.2.4, lz4-mojo 0.2.4, memory-region-mojo 0.2.4, mozz_mlake 0.2.7, objectstore-mojo 0.6.1, postgres-mojo 0.4.4, sqlite-mojo 0.4.4, threads-mojo 0.7.4, zstd-mojo 0.4.3.
+
 ## [0.9.0] - 2026-12-07
 
 ### Added
