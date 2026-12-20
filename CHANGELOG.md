@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-20
+
+### Changed
+
+- objectstore-mojo 0.6.2: libcurl connections stay open when their thread exits,
+  and requests use HTTP/1.1 only, so a batch spreads over its connections.
+
 ## [0.9.1] - 2026-12-19
 
 ### Changed
