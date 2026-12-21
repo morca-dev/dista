@@ -172,7 +172,7 @@ jobs:
       - uses: actions/checkout@v4
         with: {repository: magmalake/roaring.mojo, ref: c6eb1c86fcf5b9853bfc437b9a451849de842dae, path: roaring.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/objectstore.mojo, ref: 16d12e941f4d10608362930c4f11a628a241f32e, path: objectstore.mojo}
+        with: {repository: magmalake/objectstore.mojo, ref: 17ca6209f49b0e68cc958fc9fdc3b13ddda28300, path: objectstore.mojo}
       - uses: actions/checkout@v4
         with: {repository: magmalake/zstd.mojo, ref: fc95864a0e5c42ba13f5b45d839953215a734d21, path: zstd.mojo}
       - uses: actions/checkout@v4
