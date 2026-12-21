@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-21
+
 ### Changed
 
 - Builds with pixi-build-mojo 0.3, pinned to `0.3.*`. The package stays a
