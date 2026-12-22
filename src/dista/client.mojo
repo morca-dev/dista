@@ -1050,7 +1050,7 @@ struct Client(Movable):
         self._killed[actor.id] = True
         _ = self._actors.pop(actor.id, False)
         _ = self._creates.pop(actor.id, _Submission(0, 0, [], []))
-        self._forget_calls(actor.id, UInt64.MAX)
+        self._forget_calls(actor.id, UInt64.max)
         self._released[actor.id] = True
         self._drop_local(actor.id)
         self._send(KIND_ACTOR_KILL, actor.id, List[UInt8]())

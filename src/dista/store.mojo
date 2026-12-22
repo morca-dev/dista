@@ -64,7 +64,7 @@ def node_name() -> String:
     while n < 255 and buf.unsafe_offset(n)[] != 0:
         n += 1
     return String(
-        unsafe_from_utf8=Span[UInt8, MutUntrackedOrigin](
+        unsafe_from_utf8=Span[UInt8, MutUnsafeUntrackedOrigin](
             unsafe_ptr=buf.unsafe_bitcast[UInt8](), length=n
         )
     )

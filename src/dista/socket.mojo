@@ -112,17 +112,19 @@ def resolve_ipv4(host: String) raises -> Array[UInt8, 4]:
     if rc != 0 or slot[] == 0:
         raise Error("cannot resolve host ", host, " (getaddrinfo ", rc, ")")
     var head = Int(slot[])
-    var node = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=head)
+    var node = Pointer[UInt8, MutUnsafeUntrackedOrigin](
+        unsafe_from_address=head
+    )
     var sa = Int(
         node.unsafe_offset(ADDRINFO_ADDR_OFF).unsafe_bitcast[UInt64]()[]
     )
     var ip = Array[UInt8, 4](fill=0)
     if sa != 0:
-        var p = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=sa)
+        var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=sa)
         for i in range(4):
             ip[i] = p.unsafe_offset(4 + i)[]
     _ = external_call["freeaddrinfo", NoneType](
-        Pointer[NoneType, MutUntrackedOrigin](unsafe_from_address=head)
+        Pointer[NoneType, MutUnsafeUntrackedOrigin](unsafe_from_address=head)
     )
     if sa == 0:
         raise Error("cannot resolve host ", host, ": no IPv4 address")
