@@ -967,7 +967,7 @@ struct FlowRun[*Ops: OpLike](Movable):
         if op >= Self.N or op == Self.P:
             # The flow's results, or those before the `Partition`: held per
             # input.
-            return Int.MAX
+            return Int.max
         var held = len(self._running[op])
         if op < Self.N - 1:
             held += len(self._ready[op])

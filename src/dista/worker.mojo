@@ -2228,7 +2228,9 @@ struct Worker[
         """A one-slot worker's `put`: the task runs on the loop's thread,
         so it waits for the window there (`_wait_for_room`), then stores and
         reports the item itself. `target` is the worker."""
-        var w = Pointer[Self, MutUntrackedOrigin](unsafe_from_address=target)
+        var w = Pointer[Self, MutUnsafeUntrackedOrigin](
+            unsafe_from_address=target
+        )
         w[]._wait_for_room(stream, id)
         w[]._item(stream, id, bytes^)
 

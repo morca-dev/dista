@@ -255,12 +255,12 @@ def _spawn[
     var rc = external_call[
         "pthread_create",
         c_int,
-        Pointer[UInt64, MutUntrackedOrigin],  # pthread_t *
+        Pointer[UInt64, MutUnsafeUntrackedOrigin],  # pthread_t *
         Int,  # const pthread_attr_t *
         StartFn,
         OpaquePtr,
     ](
-        Pointer[UInt64, MutUntrackedOrigin](
+        Pointer[UInt64, MutUnsafeUntrackedOrigin](
             unsafe_from_address=Int(Pointer(to=tid))
         ),
         Int(at),
@@ -276,7 +276,7 @@ def _spawn[
 struct Executors[dispatch: DispatchFn](Movable):
     """`n` threads, each running the tasks handed to its slot."""
 
-    var _shared: Pointer[_Shared, MutUntrackedOrigin]
+    var _shared: Pointer[_Shared, MutUnsafeUntrackedOrigin]
     var _threads: List[ThreadHandle]
     var _busy: List[Bool]
     """Slots started and not yet taken back: the loop's own view."""
@@ -438,7 +438,7 @@ struct Executors[dispatch: DispatchFn](Movable):
         leaves the item in the slot's mailbox and wakes the loop, which
         stores and reports it. It raises "cancelled" once the stream is
         stopped, and raises too when the executors end while it waits."""
-        var sh = Pointer[_Shared, MutUntrackedOrigin](
+        var sh = Pointer[_Shared, MutUnsafeUntrackedOrigin](
             unsafe_from_address=target
         )
         # Items put before this one: its ID is the stream's plus 1 plus that.
@@ -503,7 +503,7 @@ struct Executors[dispatch: DispatchFn](Movable):
     def _executor(arg: OpaquePtr) -> OpaquePtr:
         """An executor: waits for its slot to start, runs the job, and marks
         it done, until told to stop."""
-        var sh = Pointer[_Shared, MutUntrackedOrigin](
+        var sh = Pointer[_Shared, MutUnsafeUntrackedOrigin](
             unsafe_from_address=Int(arg)
         )
         sh[].mutex.lock()

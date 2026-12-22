@@ -198,7 +198,7 @@ def decode[T: Movable](buf: Span[UInt8, _], mut pos: Int) raises -> T:
         var p = unsafe_alloc[T](1)
         try:
             comptime for i in range(reflect[T].field_count()):
-                comptime F = reflect[T].field_at[i].T
+                comptime F = reflect[T].FieldAt[i].T
                 comptime assert conforms_to(
                     F, Movable
                 ), "struct fields must be Movable"

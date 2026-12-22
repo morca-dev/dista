@@ -108,7 +108,7 @@ def check_group(name: StringSpan) raises:
         )
 
 
-comptime StatePtr = Pointer[NoneType, MutUntrackedOrigin]
+comptime StatePtr = Pointer[NoneType, MutUnsafeUntrackedOrigin]
 """An actor's state on its worker, with its type erased."""
 
 
@@ -584,7 +584,7 @@ struct _Held(Movable):
         self.destroy = destroy
 
 
-comptime HeldPtr = Pointer[_Held, MutUntrackedOrigin]
+comptime HeldPtr = Pointer[_Held, MutUnsafeUntrackedOrigin]
 
 
 struct WorkerStates(Movable):
@@ -602,7 +602,7 @@ struct WorkerStates(Movable):
 
     @staticmethod
     def held(
-        states: Pointer[Self, MutUntrackedOrigin],
+        states: Pointer[Self, MutUnsafeUntrackedOrigin],
         id: UInt64,
         destroy: def(StatePtr) thin,
     ) raises -> HeldPtr:
@@ -637,7 +637,7 @@ struct WorkerStates(Movable):
             h.unsafe_free()
 
 
-comptime StatesPtr = Pointer[WorkerStates, MutUntrackedOrigin]
+comptime StatesPtr = Pointer[WorkerStates, MutUnsafeUntrackedOrigin]
 """A worker's `WorkerStates`, which its slots share."""
 
 
