@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-24
+
+### Changed
+
+- Pins threads-mojo 0.7.6, postgres-mojo 0.4.6.
+
 ## [0.9.4] - 2026-12-21
 
 ### Changed
