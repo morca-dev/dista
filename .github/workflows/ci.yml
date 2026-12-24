@@ -158,7 +158,7 @@ jobs:
       - uses: actions/checkout@v4
         with: {repository: magmalake/iceberg.mojo, ref: cb11a7474034b578bdddbf057b2b0356ca326377, path: iceberg.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/threads.mojo, ref: 02bb42d867bdba0ce047d06dd854eb5f9c04add2, path: threads.mojo}
+        with: {repository: magmalake/threads.mojo, ref: d75b7b6b69eea084b1b86239c704f93cc6d13a13, path: threads.mojo}
       - uses: actions/checkout@v4
         with: {repository: magmalake/thrift.mojo, ref: aa1e39691772799a05eab79512b4968d81adbaa7, path: thrift.mojo}
       - uses: actions/checkout@v4
@@ -182,7 +182,7 @@ jobs:
       - uses: actions/checkout@v4
         with: {repository: magmalake/sqlite.mojo, ref: 4c4fbafea95a57e26a2f999b49b0082bee7a544f, path: sqlite.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/postgres.mojo, ref: f51182a1a55a43f540725925d321671951c731b3, path: postgres.mojo}
+        with: {repository: magmalake/postgres.mojo, ref: 0372a7ce8cc4d44307f1f9853c5e931e973bd313, path: postgres.mojo}
       - uses: prefix-dev/setup-pixi@v0.10.2
         with:
           pixi-version: v0.78.0
