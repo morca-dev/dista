@@ -2,7 +2,7 @@
 authors = ["Marius S <39998+winding-lines@users.noreply.github.com>"]
 channels = ["https://conda.modular.com/max", "conda-forge"]
 name = "dista.mojo"
-version = "0.9.6"
+version = "0.9.7"
 description = "Distributed tasks for Mojo: mark a function remote, call it, and the work runs across a cluster."
 preview = ["pixi-build"]
 # linux-aarch64 lets the container image build natively on ARM hosts, such as
@@ -74,7 +74,7 @@ bench-fetch = { cmd = "scripts/mojo-build.sh -I src $DEP_INC bench/fetch.mojo -o
 
 [package]
 name = "dista-mojo"
-version = "0.9.6"
+version = "0.9.7"
 
 [package.build]
 backend = { name = "pixi-build-mojo", version = "0.3.*" }
@@ -90,8 +90,8 @@ extra-args = ["-I", "$PREFIX/lib/mojo"]
 
 [package.host-dependencies]
 mojo-compiler = "==1.3.0"
-arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "d94b80c80f5ea8ab682dcb7d98c20f52e6b2e0fe" }
-memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", rev = "b4aeadca46d6874751c1848dce38a1971d00a5af" }
+arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "7fac0346d5c9cb46c90048ac1098d2d3d6fab0d1" }
+memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", rev = "3d3e62fe6dcee35a98aa41506b18d2406fc608e4" }
 objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "a0beae9136ef5e5533c750ab1fa4e18197b4424f" }
 threads-mojo = { git = "https://github.com/magmalake/threads.mojo", rev = "d75b7b6b69eea084b1b86239c704f93cc6d13a13" }
 
@@ -100,8 +100,8 @@ mojo-compiler = "==1.3.0"
 
 [package.run-dependencies]
 mojo-compiler = "==1.3.0"
-arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "d94b80c80f5ea8ab682dcb7d98c20f52e6b2e0fe" }
-memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", rev = "b4aeadca46d6874751c1848dce38a1971d00a5af" }
+arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "7fac0346d5c9cb46c90048ac1098d2d3d6fab0d1" }
+memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", rev = "3d3e62fe6dcee35a98aa41506b18d2406fc608e4" }
 objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "a0beae9136ef5e5533c750ab1fa4e18197b4424f" }
 threads-mojo = { git = "https://github.com/magmalake/threads.mojo", rev = "d75b7b6b69eea084b1b86239c704f93cc6d13a13" }
 
@@ -114,10 +114,10 @@ threads-mojo = { git = "https://github.com/magmalake/threads.mojo", rev = "d75b7
 mojo-compiler = "==1.3.0"
 # memory-region backs the node-local object store: large results go into
 # shared mappings that other processes on the same host map by path.
-memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", rev = "b4aeadca46d6874751c1848dce38a1971d00a5af" }
+memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo", rev = "3d3e62fe6dcee35a98aa41506b18d2406fc608e4" }
 # arrow-mlake carries columnar results: a task can take or return a
 # RecordBatch, and it travels as an Arrow IPC stream.
-arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "d94b80c80f5ea8ab682dcb7d98c20f52e6b2e0fe" }
+arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo", rev = "7fac0346d5c9cb46c90048ac1098d2d3d6fab0d1" }
 # objectstore writes actor checkpoints to DISTA_CHECKPOINT_URI, a local
 # directory or s3://. The same revision as the data environment's.
 objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "a0beae9136ef5e5533c750ab1fa4e18197b4424f" }
@@ -153,9 +153,9 @@ format-check = { cmd = "mojo format src tests bench examples deploy fuzz cli && 
 mojo-compiler = "==1.3.0"
 objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "a0beae9136ef5e5533c750ab1fa4e18197b4424f" }
 zstd-mojo = { git = "https://github.com/magmalake/zstd.mojo", rev = "09214588c2df12562cef99ee1a93c01bbf92ed12" }
-lz4-mojo = { git = "https://github.com/magmalake/lz4.mojo", rev = "4941b29ef43a54e0fb71556761a815a83e1248eb" }
-brotli-mojo = { git = "https://github.com/magmalake/brotli.mojo", rev = "92c35906846b3a6be2efb9aef64f3c56c025f8bf" }
-sqlite-mojo = { git = "https://github.com/magmalake/sqlite.mojo", rev = "d213c0539e565f5bb94c75f4a53f3afddbb3be5a" }
+lz4-mojo = { git = "https://github.com/magmalake/lz4.mojo", rev = "937bb9f51f4d61287cba2f1c85c3918f14bedeca" }
+brotli-mojo = { git = "https://github.com/magmalake/brotli.mojo", rev = "8a6e59d4ee4e89847e67aa3e2a0315519dd399ee" }
+sqlite-mojo = { git = "https://github.com/magmalake/sqlite.mojo", rev = "fa7a325f59b93ca3d8c0e1c368f9231f89ffe7c4" }
 postgres-mojo = { git = "https://github.com/magmalake/postgres.mojo", rev = "0372a7ce8cc4d44307f1f9853c5e931e973bd313" }
 libcurl = ">=8,<9"
 libsqlite = ">=3.45,<4"
