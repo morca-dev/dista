@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.6] - 2026-12-24
+
+### Changed
+
+- Pins zstd-mojo 0.4.5, objectstore-mojo 0.7.2.
+
 ## [0.9.5] - 2026-12-24
 
 ### Changed
