@@ -1,0 +1,98 @@
+name: Publish
+
+# Builds the conda package and uploads it to Mojo Forge
+# (https://forge.mojolang.org). prefix.dev trusts this repository and this
+# file name, so there is no API key; renaming the file breaks publishing.
+#
+# By hand only: some of the packages dista depends on aren't on Mojo Forge
+# yet. Once they are, add `push: tags: ["v*"]`. Files already in the channel
+# are skipped.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish, such as v1.2.3
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # The package is a precompiled .mojoc, so each platform builds its own.
+      # Files already in the channel are skipped, so a failed leg can be re-run.
+      fail-fast: false
+      matrix:
+        # `forge-publish` is a maintainer's Mac, started by hand for one job at a
+        # time: jobs on GitHub's own macOS runners can wait for hours or never
+        # start. The macOS job stays queued until then.
+        os: [ubuntu-latest, forge-publish]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ format('refs/tags/{0}', inputs.tag) }}
+
+      - uses: prefix-dev/setup-pixi@v0.10.2
+        with:
+          pixi-version: v0.78.0
+          run-install: false
+
+      - name: Tag matches the package version
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          package = open("pixi.toml").read().split("\n[package]\n")[1]
+          version = re.search(r'^version = "(.+)"', package, re.M).group(1)
+          tag = os.environ["TAG"]
+          if tag != f"v{version}":
+              sys.exit(f"tag {tag} does not match version {version} in pixi.toml")
+          PY
+
+      # No tests here: CI ran them on the commit before it was tagged.
+
+      # On Mojo Forge the package is `dista`, and it depends on Forge packages:
+      # a published package can't depend on a git revision. Each one is
+      # required at the version its pinned revision has. The manifest keeps
+      # `dista-mojo` and the git revisions, which everything that depends on
+      # this repository by git uses.
+      - name: Use the Mojo Forge packages
+        run: |
+          python3 - <<'PY'
+          import re, urllib.request
+          s = open("pixi.toml").read()
+          old = '\n[package]\nname = "dista-mojo"\n'
+          assert s.count(old) == 1
+          s = s.replace(old, '\n[package]\nname = "dista"\n')
+
+          def forge(m):
+              name, url, rev = m.groups()
+              raw = url.replace("github.com", "raw.githubusercontent.com")
+              raw = raw.removesuffix(".git") + f"/{rev}/pixi.toml"
+              toml = urllib.request.urlopen(raw).read().decode()
+              package = toml.split("\n[package]\n")[1]
+              version = re.search(r'(?m)^version = "(.+)"', package).group(1)
+              print(f"{name}-mojo -> {name} {version}")
+              return f'{name} = "=={version}"'
+
+          # In the package's own tables only; test features keep the git ones.
+          for table in ("host", "run"):
+              head = f"\n[package.{table}-dependencies]\n"
+              before, rest = s.split(head)
+              body, sep, after = rest.partition("\n[")
+              body = re.sub(r'(?m)^([a-z0-9-]+)-mojo = \{ git = "(.+?)", rev = "(.+?)" \}$', forge, body)
+              assert "git =" not in body, body
+              s = before + head + body + sep + after
+          # Forge first: some of its names are also conda-forge's.
+          s, n = re.subn(r"(?m)^channels = \[", 'channels = ["https://forge.mojolang.org", ', s, count=1)
+          assert n == 1, "channels"
+          open("pixi.toml", "w").write(s)
+          PY
+
+      - name: Build and publish
+        run: pixi publish --target-channel https://prefix.dev/mojo-forge --generate-attestation
