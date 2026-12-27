@@ -25,7 +25,8 @@ from a checkout next to this one: partitioned by identity, bucket and day,
 position deletes, equality deletes, deletion vectors and schema evolution.
 """
 
-from std.ffi import c_int, external_call
+import libc
+from std.ffi import c_int
 from std.os import setenv, unsetenv
 from std.testing import TestSuite, assert_equal, assert_true
 from std.time import perf_counter_ns, sleep
@@ -497,7 +498,7 @@ def test_written_tables() raises:
 
 def worker_pid(x: Int) -> Int:
     """The process ID of the worker that runs it."""
-    return Int(external_call["getpid", c_int]())
+    return Int(libc.getpid())
 
 
 comptime WorkerPid = Task[Int, Int, worker_pid]
@@ -584,7 +585,7 @@ def test_splits_land_on_their_owners_and_a_lost_worker_moves_only_its_own() rais
         if sp.object_id == probe.id:
             on = sp.worker
     assert_equal(on, victim, "the probe ran elsewhere")
-    _ = external_call["kill", c_int](c_int(pid), c_int(9))
+    _ = libc.kill(c_int(pid), c_int(9))
     var left = _joined(rt, 3)
     for w in left:
         assert_true(w != victim, "the killed worker is still listed")
@@ -606,9 +607,7 @@ def test_splits_land_on_their_owners_and_a_lost_worker_moves_only_its_own() rais
         "and no other",
     )
     var status = Array[c_int, 1](fill=0)
-    _ = external_call["waitpid", c_int](
-        c_int(pid), status.unsafe_ptr(), c_int(0)
-    )
+    _ = libc.waitpid(c_int(pid), status.unsafe_ptr(), c_int(0))
 
 
 def main() raises:

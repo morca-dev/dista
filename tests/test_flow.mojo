@@ -10,7 +10,8 @@ every batch on a gpu worker, each of which builds its state once.
 The tasks that write files find their directory in `FLOW_TEST_DIR`, set
 before a `Runtime` forks its workers, which inherit it."""
 
-from std.ffi import c_int, c_uint, external_call
+import libc
+from std.ffi import c_uint
 from std.os import getenv, listdir, makedirs, remove, setenv, unsetenv
 from std.os.path import exists
 from std.testing import TestSuite, assert_equal, assert_true
@@ -163,7 +164,7 @@ def new_doubler() raises -> Doubler:
     """Writes `build-<pid>` to `FLOW_TEST_DIR` the first time this process
     builds one, and `again-<pid>` after."""
     var g = getenv("DISTA_GROUP")
-    var pid = Int(external_call["getpid", c_int]())
+    var pid = Int(libc.getpid())
     var path = String(_dir(), "/build-", pid)
     if exists(path):
         path = String(_dir(), "/again-", pid)
@@ -494,7 +495,7 @@ def test_a_map_with_runs_on_gpu_workers_with_a_state_each() raises:
 def _watchdog(seconds: Int):
     """Ends this process with SIGALRM after `seconds`, so a flow that hangs
     fails the test file rather than blocking it; 0 turns it off."""
-    _ = external_call["alarm", c_uint](c_uint(seconds))
+    _ = libc.alarm(c_uint(seconds))
 
 
 def test_a_read_with_more_streams_than_workers_finishes() raises:

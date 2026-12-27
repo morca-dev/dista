@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Calls C through the [`libc`](https://github.com/magmalake/libc.mojo) package,
+  as its dependencies do. Mojo accepts one signature per C function in a
+  program, and dista's are now `libc`'s: a program that also declares the
+  socket functions as Mosaad-M/tcp does no longer builds.
+- Pins objectstore-mojo 0.8.2, arrow-mlake-mojo 0.5.4, threads-mojo 0.8.0, memory-region-mojo 0.2.7, postgres-mojo 0.4.7, brotli-mojo 0.3.1.
+
 ## [0.10.0] - 2026-12-26
 
 ### Changed

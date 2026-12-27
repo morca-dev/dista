@@ -8,7 +8,8 @@ The runtime tests run on one slot and on four (`DISTA_WORKER_SLOTS`, set
 before the `Runtime` forks its workers). The wire tests drive a `Head`
 directly over socket pairs, as tests/test_stream.mojo does."""
 
-from std.ffi import c_int, external_call
+import libc
+from std.ffi import c_int
 from std.os import getenv, listdir, makedirs, remove, setenv, unsetenv
 from std.os.path import exists
 from std.testing import (
@@ -59,7 +60,7 @@ comptime CHECKPOINTS = "build/groups-checkpoints"
 
 
 def _pid() -> Int:
-    return Int(external_call["getpid", c_int]())
+    return Int(libc.getpid())
 
 
 def _here() -> String:
@@ -311,7 +312,7 @@ def _killed_in_group(slots: Int) raises:
             break
         sleep(0.01)
     assert_true(victim > 0, "no task started")
-    _ = external_call["kill", c_int](c_int(victim), c_int(9))
+    _ = libc.kill(c_int(victim), c_int(9))
     var pids = List[Int]()
     for i in range(4):
         var r = rt.take(refs[i])
@@ -405,7 +406,7 @@ def _moves_in_group(signal: Int) raises:
     if signal == 9:
         # A checkpoint to restore from, after every call so far.
         assert_equal(rt.get(rt.checkpoint(c)), 501)
-    _ = external_call["kill", c_int](c_int(_pid_of(first)), c_int(signal))
+    _ = libc.kill(c_int(_pid_of(first)), c_int(signal))
     for _ in range(500):
         refs.append(rt.call[SpotAdd](c, 1))
     for i in range(1000):

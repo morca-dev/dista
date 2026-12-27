@@ -22,7 +22,8 @@ Three measurements:
   loop, not the machine's cores.
 """
 
-from std.ffi import c_int, external_call
+import libc
+from std.ffi import c_int
 from std.os import getenv, setenv, unsetenv
 from std.sys.info import CompilationTarget
 from std.time import perf_counter_ns
@@ -59,9 +60,7 @@ def _children_peak_mb() -> Float64:
     in MB: `getrusage(RUSAGE_CHILDREN)`'s `ru_maxrss`, which follows two
     timevals and is KiB on Linux, bytes on macOS."""
     var usage = List[Int64](length=18, fill=0)
-    _ = external_call["getrusage", c_int](
-        c_int(-1), usage.unsafe_ptr().unsafe_bitcast[NoneType]()
-    )
+    _ = libc.getrusage(c_int(-1), usage.unsafe_ptr())
     var peak = Float64(usage[4])
     comptime if CompilationTarget.is_linux():
         peak *= 1024

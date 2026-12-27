@@ -12,7 +12,8 @@
   from the grant's memory runs as many as fit.
 """
 
-from std.ffi import c_int, external_call
+import libc
+from std.ffi import c_int
 from std.os import setenv, unsetenv
 from std.sys.info import CompilationTarget
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
@@ -523,7 +524,7 @@ comptime Churn = Task[Int, Int, churn]
 def _children_peak_mb() -> Int:
     """The largest resident peak of the children waited for, in MB."""
     var buf = List[UInt8](length=256, fill=0)
-    _ = external_call["getrusage", c_int](c_int(-1), buf.unsafe_ptr())
+    _ = libc.getrusage(c_int(-1), buf.unsafe_ptr())
     var v = 0
     for k in range(8):
         v |= Int(buf[32 + k]) << (8 * k)  # ru_maxrss, after two timevals

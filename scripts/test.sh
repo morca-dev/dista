@@ -14,12 +14,9 @@
 #
 # Not in it, each built on its own:
 # - tests/test_head_loop.mojo (`pixi run test-head-loop`): its main ignores
-#   SIGPIPE with `signal(13, SIG_IGN)`, an integer for the handler, where
-#   dista's own code declares `signal` with a function (dista.signals). Mojo
-#   allows one signature per C symbol in a program, so the two can't be in
-#   one binary.
-# - tests/test_libc_abi.mojo (`pixi run test-libc-abi`): it declares libc's
-#   socket calls as Mosaad-M/tcp does, in one program with dista's own, and
+#   SIGPIPE, which would hide a missing guard against it in the other tests.
+# - tests/test_libc_abi.mojo (`pixi run test-libc-abi`): it calls C's
+#   socket functions through `libc`, in one program with dista's own calls, and
 #   must fail to build if the two disagree. In a binary with every test, a
 #   clash would break all of them, or be hidden by another file's declaration.
 # - tests/test_parquet_tasks.mojo and tests/test_iceberg_scan.mojo: they need

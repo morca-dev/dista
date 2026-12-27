@@ -8,7 +8,7 @@ the new worker. Every answer must be exact, and the counter must be in a new
 process, restored, not built again.
 """
 
-from std.ffi import c_int, external_call
+import libc
 from std.os import getenv
 from std.os.path import exists
 from std.time import sleep
@@ -23,7 +23,7 @@ struct Counter(Movable):
 
 
 def _pid() -> Int:
-    return Int(external_call["getpid", c_int]())
+    return Int(libc.getpid())
 
 
 def new_counter(start: Int) -> Counter:

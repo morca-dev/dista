@@ -67,7 +67,8 @@ hosted is destroyed: actors don't survive a head restart yet, though their
 checkpoints stay.
 """
 
-from std.ffi import c_int, external_call
+import libc
+from std.ffi import c_int
 from std.memory.alloc import unsafe_alloc
 from std.os import getenv
 
@@ -904,7 +905,7 @@ struct Worker[
             if take_wakes(self._wake_fd) > 0:
                 if self._draining:
                     # A second SIGTERM: leave now.
-                    external_call["_exit", NoneType](c_int(143))
+                    libc._exit(c_int(143))
                 self._start_drain()
         if self._wake_fd >= 0:
             k += 1

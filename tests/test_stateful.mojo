@@ -11,7 +11,8 @@ The tasks find their directory in `STATEFUL_TEST_DIR`, set before a
 `build-<pid>-<n>` there, so the test counts the builds and sees which
 process ran them."""
 
-from std.ffi import c_int, external_call
+import libc
+from std.ffi import c_int
 from std.os import getenv, listdir, makedirs, remove, setenv, unsetenv
 from std.os.path import exists
 from std.testing import TestSuite, assert_equal, assert_raises, assert_true
@@ -25,7 +26,7 @@ comptime DIR = "build/stateful-test"
 
 
 def _pid() -> Int:
-    return Int(external_call["getpid", c_int]())
+    return Int(libc.getpid())
 
 
 def _here() -> String:
@@ -176,7 +177,7 @@ def test_a_killed_workers_calls_finish_on_the_other() raises:
             break
         sleep(0.01)
     assert_true(victim > 0, "no state was built")
-    _ = external_call["kill", c_int](c_int(victim), c_int(9))
+    _ = libc.kill(c_int(victim), c_int(9))
     var survivor_ran = 0
     for r in rt.take(refs):
         assert_true(r.startswith("gpu:"), String("ran outside gpu: ", r))

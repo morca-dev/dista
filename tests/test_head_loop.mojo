@@ -4,7 +4,7 @@ These drive a `Head` directly, as the fuzzer does: peers are socket pairs,
 frames go in through `_handle`, and the loop's steps run by hand.
 """
 
-from std.ffi import c_int, external_call
+import libc
 from std.testing import TestSuite, assert_equal, assert_true
 from std.time import perf_counter_ns
 
@@ -181,5 +181,7 @@ def test_a_span_names_its_worker_after_the_slot_is_reused() raises:
 def main() raises:
     # Socket pairs don't set SO_NOSIGPIPE on macOS: a peer gone before the
     # head's last write must not kill the test.
-    _ = external_call["signal", Int](c_int(13), Int(1))  # SIGPIPE, SIG_IGN
+    var ignore = Array[UInt64, 32](fill=0)
+    ignore[0] = 1  # SIG_IGN; the handler comes first in struct sigaction
+    _ = libc.sigaction(13, ignore.unsafe_ptr())  # SIGPIPE
     TestSuite.discover_tests[__functions_in_module()]().run()

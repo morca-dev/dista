@@ -9,7 +9,8 @@ dying on every attempt fails the flow after its retries; and `partition_of`
 is the stable hash it says it is. tests/flow_loss.sh kills workers holding
 pieces, before the barrier and after it."""
 
-from std.ffi import c_uint, external_call
+import libc
+from std.ffi import c_uint
 from std.os import getenv, makedirs, setenv, unsetenv
 from std.os.path import exists
 from std.testing import TestSuite, assert_equal, assert_true
@@ -438,9 +439,9 @@ def test_a_partition_right_after_the_read_runs_on_one_slot() raises:
     finishes exact. With a `Map` after the read it would raise
     (tests/test_flow.mojo)."""
     var rt = RT(workers=1)
-    _ = external_call["alarm", c_uint](c_uint(120))
+    _ = libc.alarm(c_uint(120))
     var got = Straight.run(rt, _inputs(3))
-    _ = external_call["alarm", c_uint](c_uint(0))
+    _ = libc.alarm(c_uint(0))
     _assert_exact(got, _want(_inputs(3)), False)
     _assert_empty(rt)
 

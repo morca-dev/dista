@@ -6,7 +6,8 @@ Tasks that need to say where they ran write a mark, `build/slots-marks/<tag>-
 <task>-<pid>-<n>`, as they start: how many marks a task left is how many
 times it ran, and the pid names its worker."""
 
-from std.ffi import c_int, external_call
+import libc
+from std.ffi import c_int
 from std.os import listdir, makedirs, remove, setenv, unsetenv
 from std.os.path import exists
 from std.testing import (
@@ -23,7 +24,7 @@ comptime MARKS = "build/slots-marks"
 
 
 def _pid() -> Int:
-    return Int(external_call["getpid", c_int]())
+    return Int(libc.getpid())
 
 
 def _mark(tag: Int, task: Int) raises:
@@ -164,7 +165,7 @@ def _wait_exit(pid: Int, seconds: Float64) -> Int:
     var status = Array[c_int, 1](fill=0)
     var t0 = perf_counter_ns()
     while _seconds_since(t0) < seconds:
-        var r = external_call["waitpid", c_int](
+        var r = libc.waitpid(
             c_int(pid), status.unsafe_ptr(), c_int(1)  # WNOHANG
         )
         if r == c_int(pid):
@@ -282,7 +283,7 @@ def test_a_worker_killed_with_tasks_running_has_them_all_run_again() raises:
         if m.pids[i][0] == victim:
             on_victim += 1
     assert_equal(on_victim, 4, "each worker should be running 4 tasks")
-    _ = external_call["kill", c_int](c_int(victim), c_int(9))
+    _ = libc.kill(c_int(victim), c_int(9))
     for i in range(8):
         assert_equal(rt.get(refs[i]), i * 10)
     var after = _Marks(tag, 8)
@@ -343,7 +344,7 @@ def test_drain_with_tasks_running() raises:
         refs.append(rt.remote[MarkedNap](Mark(tag, i, 1000)))
     var m = _wait_started(tag, 8, 8)
     var victim = m.pids[0][0]
-    _ = external_call["kill", c_int](c_int(victim), c_int(15))
+    _ = libc.kill(c_int(victim), c_int(15))
     for i in range(8):
         assert_equal(rt.get(refs[i]), i * 10)
     var status = _wait_exit(victim, 10.0)

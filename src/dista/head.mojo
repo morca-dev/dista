@@ -130,7 +130,8 @@ the head lists, or builds it if there's none, and the calls the callers
 resend run on that: every call no checkpoint includes, answered or not.
 """
 
-from std.ffi import c_int, external_call
+import libc
+from std.ffi import c_int
 from std.os import getenv
 from std.time import perf_counter_ns
 
@@ -246,7 +247,7 @@ def _mix(var x: UInt64) -> UInt64:
 def head_epoch() -> UInt64:
     """A random, nonzero number naming one head's lifetime: the wall clock,
     the process ID and the monotonic clock, mixed."""
-    var pid = UInt64(Int(external_call["getpid", c_int]()))
+    var pid = UInt64(Int(libc.getpid()))
     var e = _mix(wall_ns() ^ _mix(pid ^ (UInt64(perf_counter_ns()) << 20)))
     return e if e != 0 else 1
 

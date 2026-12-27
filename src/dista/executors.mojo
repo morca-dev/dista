@@ -41,7 +41,8 @@ executors are detached instead, and their shared state is left for the
 process's exit to reclaim.
 """
 
-from std.ffi import c_int, external_call
+import libc
+from std.ffi import c_int, c_size_t
 from std.memory.alloc import unsafe_alloc
 from std.os import getenv
 
@@ -246,28 +247,12 @@ def _spawn[
     """`ThreadHandle.spawn` with a `STACK_BYTES` stack."""
     var attr = Array[UInt64, 16](fill=0)  # pthread_attr_t, 128 bytes
     var at = attr.unsafe_ptr()
-    if external_call["pthread_attr_init", c_int](at) != 0:
+    if libc.pthread_attr_init(at) != 0:
         raise Error("pthread_attr_init failed")
-    _ = external_call["pthread_attr_setstacksize", c_int](at, STACK_BYTES)
+    _ = libc.pthread_attr_setstacksize(at, c_size_t(STACK_BYTES))
     var tid = UInt64(0)
-    # Declared exactly as the threads tin declares it: two declarations of
-    # one C function with different signatures don't link.
-    var rc = external_call[
-        "pthread_create",
-        c_int,
-        Pointer[UInt64, MutUnsafeUntrackedOrigin],  # pthread_t *
-        Int,  # const pthread_attr_t *
-        StartFn,
-        OpaquePtr,
-    ](
-        Pointer[UInt64, MutUnsafeUntrackedOrigin](
-            unsafe_from_address=Int(Pointer(to=tid))
-        ),
-        Int(at),
-        start,
-        arg,
-    )
-    _ = external_call["pthread_attr_destroy", c_int](at)
+    var rc = libc.pthread_create(Pointer(to=tid), at, start, arg)
+    _ = libc.pthread_attr_destroy(at)
     if rc != 0:
         raise Error("pthread_create failed, rc=", Int(rc))
     return ThreadHandle(_thread_id=tid)
@@ -299,7 +284,7 @@ struct Executors[dispatch: DispatchFn](Movable):
         if n < 1:
             raise Error("a worker needs at least one slot")
         var fds = Array[c_int, 2](fill=-1)
-        if external_call["pipe", c_int](fds.unsafe_ptr()) != 0:
+        if libc.pipe(fds.unsafe_ptr()) != 0:
             raise Error("pipe failed")
         # Neither end may block: the loop drains it until it's empty, and an
         # executor whose byte doesn't fit has nothing to add, since a full
@@ -375,10 +360,7 @@ struct Executors[dispatch: DispatchFn](Movable):
         of a job it returns were all put before it ended."""
         var buf = Array[UInt8, 64](fill=0)
         while True:
-            if (
-                external_call["read", Int](self._wake_r, buf.unsafe_ptr(), 64)
-                <= 0
-            ):
+            if libc.read(self._wake_r, buf.unsafe_ptr(), 64) <= 0:
                 break
         var out = List[Job]()
         ref sh = self._shared[]
@@ -464,7 +446,7 @@ struct Executors[dispatch: DispatchFn](Movable):
         sh[].mail[slot].append(StreamItem(stream, id, epoch, bytes^))
         sh[].mutex.unlock()
         var b = Array[UInt8, 1](fill=1)
-        _ = external_call["write", Int](sh[].wake_w, b.unsafe_ptr(), 1)
+        _ = libc.write(sh[].wake_w, b.unsafe_ptr(), 1)
 
     def _stop(mut self):
         """Ends the executors: joins them if none is running a task, else
@@ -527,7 +509,7 @@ struct Executors[dispatch: DispatchFn](Movable):
             sh[].state[i] = DONE
             sh[].mutex.unlock()
             var b = Array[UInt8, 1](fill=1)
-            _ = external_call["write", Int](sh[].wake_w, b.unsafe_ptr(), 1)
+            _ = libc.write(sh[].wake_w, b.unsafe_ptr(), 1)
             sh[].mutex.lock()
         sh[].mutex.unlock()
         return arg
