@@ -39,7 +39,7 @@ rm -rf "$stage" && mkdir -p "$stage"
 # worktree isn't).
 rsync -a --exclude .pixi --exclude build --exclude .git ./ "$stage/dista.mojo/"
 for repo in memory-region arrow-mlake parquet iceberg threads thrift \
-    hashes snappy deflate avro roaring objectstore zstd lz4 brotli sqlite \
+    hashes snappy deflate avro roaring objectstore evloop zstd lz4 brotli sqlite \
     postgres; do
   rsync -a --exclude .pixi --exclude build --exclude .git \
     "../$repo.mojo/" "$stage/$repo.mojo/"

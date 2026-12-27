@@ -62,10 +62,12 @@ What works today:
 
 ## Install
 
-dista is a [mojoshelf](https://mojoshelf.org) tin:
+dista is on [Mojo Forge](https://forge.mojolang.org), for macOS (Apple
+silicon) and Linux (x86-64):
 
 ```sh
-pixi shelf add dista-mojo     # with arrow-mlake, memory-region and objectstore
+pixi init app -c conda-forge -c https://conda.modular.com/max -c https://forge.mojolang.org && cd app
+pixi add "mojo-compiler==1.3.0" "https://forge.mojolang.org::dista"
 ```
 
 Then `from dista import Runtime, Task` as above. Build your program once and
