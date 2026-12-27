@@ -1,21 +1,22 @@
 # The revisions bench/cloud/build.sh builds dista's siblings at: one line per
 # checkout, <directory> <repository> <commit>. dista.mojo itself is built at
 # the commit being benchmarked, which build.sh adds. Every repository is public.
-memory-region.mojo https://github.com/magmalake/memory-region.mojo.git 40068c4f95ea659e9b78aa91ced45420b07e3e6e
-arrow-mlake.mojo https://github.com/magmalake/arrow-mlake.mojo.git d157bb3296b4f6d36feae2848ebf6e0c7e4f9f5e
-parquet.mojo https://github.com/magmalake/parquet.mojo.git 9a596283d3612d1ebeca199f9e48f1c1a7eaab51
-iceberg.mojo https://github.com/magmalake/iceberg.mojo.git 571f60ad8408dc8a9999ca0feffd506343333e59
-threads.mojo https://github.com/magmalake/threads.mojo.git c8c658dfa6fac00b7d5ab89a0277f248a7a79457
-thrift.mojo https://github.com/magmalake/thrift.mojo.git 21cdbce67d22d72e88e88a60e2f168b05b4ef9fa
-hashes.mojo https://github.com/magmalake/hashes.mojo.git 395aca597f9410bd0511df44d972f14b10a8b01d
-snappy.mojo https://github.com/magmalake/snappy.mojo.git b8172ed0a4ef13911cc225d46e26676a5b8f1ccd
-deflate.mojo https://github.com/magmalake/deflate.mojo.git aeb571e54ac736b97c826a23f44501715fddc656
-avro.mojo https://github.com/magmalake/avro.mojo.git 479c9d390b5c12c2497e05f84b64bf690a8cfea3
-roaring.mojo https://github.com/magmalake/roaring.mojo.git a90a7bd30cf1c21403a29059282072e93fbeeee2
-objectstore.mojo https://github.com/magmalake/objectstore.mojo.git 748e2d31450a7793592e439d6c69d8c6598d2129
-zstd.mojo https://github.com/magmalake/zstd.mojo.git 53655623ca8585fd5b36b1239842913ec308ae69
-lz4.mojo https://github.com/magmalake/lz4.mojo.git 64502eeeabed37515cd479bc421fc2920504cac5
-brotli.mojo https://github.com/magmalake/brotli.mojo.git aa6d14985baf82ad4b934f14136b95a291b55faf
-sqlite.mojo https://github.com/magmalake/sqlite.mojo.git 53b819cd395b1b0afe8772dfbb43489da6ce939e
-postgres.mojo https://github.com/magmalake/postgres.mojo.git bfe9b94ae97e3e184dc6d118b0684818927a5da8
+memory-region.mojo https://github.com/magmalake/memory-region.mojo.git 3d3e62fe6dcee35a98aa41506b18d2406fc608e4
+arrow-mlake.mojo https://github.com/magmalake/arrow-mlake.mojo.git 7fac0346d5c9cb46c90048ac1098d2d3d6fab0d1
+parquet.mojo https://github.com/magmalake/parquet.mojo.git 215cc3f3128913577ef6457888e1d7bb590f0d26
+iceberg.mojo https://github.com/magmalake/iceberg.mojo.git ad9a22c7d8be5ff92f24964f4886adf9660ebb4c
+threads.mojo https://github.com/magmalake/threads.mojo.git d75b7b6b69eea084b1b86239c704f93cc6d13a13
+thrift.mojo https://github.com/magmalake/thrift.mojo.git 17d54dd01546e0cfd0f2e60ee163decfdaa3b5a4
+hashes.mojo https://github.com/magmalake/hashes.mojo.git 979edcd0dcd487eaf0a768b36bc4b65fb18b67c1
+snappy.mojo https://github.com/magmalake/snappy.mojo.git 861a8ae0a136eb8300fc35eab671826b65bb22a4
+deflate.mojo https://github.com/magmalake/deflate.mojo.git 5a79334d549ccfabadcee78a83d3092d210ce0f1
+avro.mojo https://github.com/magmalake/avro.mojo.git c39702407cb50150447b6cdba1f747a3f099a452
+roaring.mojo https://github.com/magmalake/roaring.mojo.git f12b8a370a769d0698240e8d88809d92c14e06f4
+objectstore.mojo https://github.com/magmalake/objectstore.mojo.git deedab958b60e67b93e67a8181793c589df12f88
+evloop.mojo https://github.com/magmalake/evloop.mojo.git 980207c3901d2261c452c37638881ab135efcd7e
+zstd.mojo https://github.com/magmalake/zstd.mojo.git 09214588c2df12562cef99ee1a93c01bbf92ed12
+lz4.mojo https://github.com/magmalake/lz4.mojo.git 4a6c16a444ffa0b3c77e8b329aa420348caa2d0b
+brotli.mojo https://github.com/magmalake/brotli.mojo.git a53d0f5c53a3ec08d54aa55a230d3ca628ff384a
+sqlite.mojo https://github.com/magmalake/sqlite.mojo.git fa7a325f59b93ca3d8c0e1c368f9231f89ffe7c4
+postgres.mojo https://github.com/magmalake/postgres.mojo.git 0372a7ce8cc4d44307f1f9853c5e931e973bd313
 taxibench.example https://github.com/magmalake/taxibench.example.git 4291f15980f5c99e925f802b3fe7dd9e008b5cdf
