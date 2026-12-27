@@ -15,15 +15,16 @@ RUN mkdir -p /out && pixi run -e data bash -c \
     'mojo build -I src -I deploy $DEP_INC deploy/taxi.mojo -o /out/app \
      && mojo build -I src -I deploy $DEP_INC deploy/shuffle.mojo -o /out/shuffle \
      && mojo build -I src $DEP_INC cli/main.mojo -o /out/dista'
-# The binary links the Mojo runtime, and dlopens the C shims, OpenSSL
-# (objectstore's TLS) and libbrotlienc from $CONDA_PREFIX/lib at run time.
-# Take those, and what they link, out of the pixi environment, stripped. The
-# SQL shims' libraries (libpq, libsqlite) stay behind: the taxi gate reads
+# The binary links the Mojo runtime, and dlopens the C shims and OpenSSL
+# (objectstore's TLS) from $CONDA_PREFIX/lib at run time. Take those, and
+# what they link, out of the pixi environment, stripped. Not libbrotlienc,
+# which only writing Brotli needs: these programs write no Parquet. The SQL
+# shims' libraries (libpq, libsqlite) stay behind: the taxi gate reads
 # table metadata straight from its file and never opens a SQL catalog, and
 # libpq alone brought ICU's i18n library and most of the image's size with it.
 RUN set -e; env=/src/dista.mojo/.pixi/envs/data; mkdir -p /out/lib; \
     roots="/out/app /out/shuffle /out/dista $(ls $env/lib/lib*mojo*.so) \
-        $env/lib/libssl.so.3 $env/lib/libcrypto.so.3 $env/lib/libbrotlienc.so.1"; \
+        $env/lib/libssl.so.3 $env/lib/libcrypto.so.3"; \
     for f in $roots; do \
         case "$f" in /out/*) ;; *) cp -L "$f" /out/lib/ ;; esac; \
         ldd "$f" | awk '/=> \// {print $3}' | grep "^$env" | xargs -r cp -L -t /out/lib; \
