@@ -153,14 +153,15 @@ format-check = { cmd = "mojo format src tests bench examples deploy fuzz cli && 
 # two builds of one package can't share an environment. CI lays the checkouts
 # out at the revisions of their Mojo 1.3 nightly ports, the tins at the same
 # revisions as the pins here. The FFI tins are packages as well as checkouts:
-# the package is what installs the C shim each one links.
+# the package is what installs the C library each one loads. sqlite installs
+# as source, so its package is all it needs.
 [feature.data.dependencies]
 mojo-compiler = "==1.3.0"
 objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo", rev = "c7107cfd3a240de2dc1d4b37a9fd25dd4e58817c" }
 zstd-mojo = { git = "https://github.com/magmalake/zstd.mojo", rev = "09214588c2df12562cef99ee1a93c01bbf92ed12" }
 lz4-mojo = { git = "https://github.com/magmalake/lz4.mojo", rev = "4a6c16a444ffa0b3c77e8b329aa420348caa2d0b" }
 brotli-mojo = { git = "https://github.com/magmalake/brotli.mojo", rev = "355113d2a4dd1cb351c086b6de6826eb0c438cda" }
-sqlite-mojo = { git = "https://github.com/magmalake/sqlite.mojo", rev = "fa7a325f59b93ca3d8c0e1c368f9231f89ffe7c4" }
+sqlite = { git = "https://github.com/ehsanmok/sqlite", rev = "ce6c5d990506e03e4330af768e4a5813e54d5622" }
 postgres-mojo = { git = "https://github.com/magmalake/postgres.mojo", rev = "9192ab6bdd7488f1880511785f0b94c54e3b6d89" }
 libsqlite = ">=3.45,<4"
 libpq = ">=16,<19"
@@ -168,7 +169,7 @@ libpq = ">=16,<19"
 # examples/iceberg holds the distributed Iceberg scan's module, which
 # tests/test_iceberg_scan.mojo, its example and its benchmark import.
 [feature.data.activation.env]
-DEP_INC = "-I examples/iceberg -I ../memory-region.mojo/src -I ../arrow-mlake.mojo/src -I ../parquet.mojo/src -I ../threads.mojo/src -I ../threads.mojo/compat -I ../thrift.mojo/src -I ../hashes.mojo/src -I ../snappy.mojo/src -I ../deflate.mojo/src -I ../avro.mojo/src -I ../roaring.mojo/src -I ../objectstore.mojo/src -I ../evloop.mojo/src -I ../zstd.mojo/src -I ../lz4.mojo/src -I ../brotli.mojo/src -I ../sqlite.mojo -I ../postgres.mojo/src -I ../iceberg.mojo/src"
+DEP_INC = "-I examples/iceberg -I ../memory-region.mojo/src -I ../arrow-mlake.mojo/src -I ../parquet.mojo/src -I ../threads.mojo/src -I ../threads.mojo/compat -I ../thrift.mojo/src -I ../hashes.mojo/src -I ../snappy.mojo/src -I ../deflate.mojo/src -I ../avro.mojo/src -I ../roaring.mojo/src -I ../objectstore.mojo/src -I ../evloop.mojo/src -I ../zstd.mojo/src -I ../lz4.mojo/src -I ../brotli.mojo/src -I ../postgres.mojo/src -I ../iceberg.mojo/src"
 
 [feature.data.tasks]
 test-parquet = { cmd = "scripts/mojo-build.sh -I src $DEP_INC tests/test_parquet_tasks.mojo -o build/test-parquet && ./build/test-parquet" }
