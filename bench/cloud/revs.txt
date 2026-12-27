@@ -12,7 +12,7 @@ snappy.mojo https://github.com/magmalake/snappy.mojo.git 861a8ae0a136eb8300fc35e
 deflate.mojo https://github.com/magmalake/deflate.mojo.git 5a79334d549ccfabadcee78a83d3092d210ce0f1
 avro.mojo https://github.com/magmalake/avro.mojo.git c39702407cb50150447b6cdba1f747a3f099a452
 roaring.mojo https://github.com/magmalake/roaring.mojo.git f12b8a370a769d0698240e8d88809d92c14e06f4
-objectstore.mojo https://github.com/magmalake/objectstore.mojo.git deedab958b60e67b93e67a8181793c589df12f88
+objectstore.mojo https://github.com/magmalake/objectstore.mojo.git 7be1316ff4179ae0935314e12ba81185ee181ce5
 evloop.mojo https://github.com/magmalake/evloop.mojo.git 980207c3901d2261c452c37638881ab135efcd7e
 zstd.mojo https://github.com/magmalake/zstd.mojo.git 09214588c2df12562cef99ee1a93c01bbf92ed12
 lz4.mojo https://github.com/magmalake/lz4.mojo.git 4a6c16a444ffa0b3c77e8b329aa420348caa2d0b

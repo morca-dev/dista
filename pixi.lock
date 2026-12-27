@@ -60,7 +60,7 @@ environments:
       - conda_source: brotli-mojo[6ab1da25] @ git+https://github.com/magmalake/brotli.mojo?rev=a53d0f5c53a3ec08d54aa55a230d3ca628ff384a#a53d0f5c53a3ec08d54aa55a230d3ca628ff384a
       - conda_source: evloop-mojo[c98b4654] @ git+https://github.com/magmalake/evloop.mojo?rev=980207c3901d2261c452c37638881ab135efcd7e#980207c3901d2261c452c37638881ab135efcd7e
       - conda_source: lz4-mojo[6597f833] @ git+https://github.com/magmalake/lz4.mojo?rev=4a6c16a444ffa0b3c77e8b329aa420348caa2d0b#4a6c16a444ffa0b3c77e8b329aa420348caa2d0b
-      - conda_source: objectstore-mojo[ba6128e7] @ git+https://github.com/magmalake/objectstore.mojo?rev=deedab958b60e67b93e67a8181793c589df12f88#deedab958b60e67b93e67a8181793c589df12f88
+      - conda_source: objectstore-mojo[687cba94] @ git+https://github.com/magmalake/objectstore.mojo?rev=7be1316ff4179ae0935314e12ba81185ee181ce5#7be1316ff4179ae0935314e12ba81185ee181ce5
       - conda_source: postgres-mojo[fd446e11] @ git+https://github.com/magmalake/postgres.mojo?rev=0372a7ce8cc4d44307f1f9853c5e931e973bd313#0372a7ce8cc4d44307f1f9853c5e931e973bd313
       - conda_source: sqlite-mojo[d7a93036] @ git+https://github.com/magmalake/sqlite.mojo?rev=fa7a325f59b93ca3d8c0e1c368f9231f89ffe7c4#fa7a325f59b93ca3d8c0e1c368f9231f89ffe7c4
       - conda_source: threads-mojo[97f66b18] @ git+https://github.com/magmalake/threads.mojo?rev=d75b7b6b69eea084b1b86239c704f93cc6d13a13#d75b7b6b69eea084b1b86239c704f93cc6d13a13
@@ -104,7 +104,7 @@ environments:
       - conda_source: brotli-mojo[0a366183] @ git+https://github.com/magmalake/brotli.mojo?rev=a53d0f5c53a3ec08d54aa55a230d3ca628ff384a#a53d0f5c53a3ec08d54aa55a230d3ca628ff384a
       - conda_source: evloop-mojo[9cb23181] @ git+https://github.com/magmalake/evloop.mojo?rev=980207c3901d2261c452c37638881ab135efcd7e#980207c3901d2261c452c37638881ab135efcd7e
       - conda_source: lz4-mojo[12a97710] @ git+https://github.com/magmalake/lz4.mojo?rev=4a6c16a444ffa0b3c77e8b329aa420348caa2d0b#4a6c16a444ffa0b3c77e8b329aa420348caa2d0b
-      - conda_source: objectstore-mojo[e5fc6522] @ git+https://github.com/magmalake/objectstore.mojo?rev=deedab958b60e67b93e67a8181793c589df12f88#deedab958b60e67b93e67a8181793c589df12f88
+      - conda_source: objectstore-mojo[ca84f890] @ git+https://github.com/magmalake/objectstore.mojo?rev=7be1316ff4179ae0935314e12ba81185ee181ce5#7be1316ff4179ae0935314e12ba81185ee181ce5
       - conda_source: postgres-mojo[f45a7cf5] @ git+https://github.com/magmalake/postgres.mojo?rev=0372a7ce8cc4d44307f1f9853c5e931e973bd313#0372a7ce8cc4d44307f1f9853c5e931e973bd313
       - conda_source: sqlite-mojo[ee0dfc66] @ git+https://github.com/magmalake/sqlite.mojo?rev=fa7a325f59b93ca3d8c0e1c368f9231f89ffe7c4#fa7a325f59b93ca3d8c0e1c368f9231f89ffe7c4
       - conda_source: threads-mojo[419e0209] @ git+https://github.com/magmalake/threads.mojo?rev=d75b7b6b69eea084b1b86239c704f93cc6d13a13#d75b7b6b69eea084b1b86239c704f93cc6d13a13
@@ -138,7 +138,7 @@ environments:
       - conda_source: brotli-mojo[3020dd2c] @ git+https://github.com/magmalake/brotli.mojo?rev=a53d0f5c53a3ec08d54aa55a230d3ca628ff384a#a53d0f5c53a3ec08d54aa55a230d3ca628ff384a
       - conda_source: evloop-mojo[d3c0efba] @ git+https://github.com/magmalake/evloop.mojo?rev=980207c3901d2261c452c37638881ab135efcd7e#980207c3901d2261c452c37638881ab135efcd7e
       - conda_source: lz4-mojo[1948ed25] @ git+https://github.com/magmalake/lz4.mojo?rev=4a6c16a444ffa0b3c77e8b329aa420348caa2d0b#4a6c16a444ffa0b3c77e8b329aa420348caa2d0b
-      - conda_source: objectstore-mojo[5eb692b6] @ git+https://github.com/magmalake/objectstore.mojo?rev=deedab958b60e67b93e67a8181793c589df12f88#deedab958b60e67b93e67a8181793c589df12f88
+      - conda_source: objectstore-mojo[028574d5] @ git+https://github.com/magmalake/objectstore.mojo?rev=7be1316ff4179ae0935314e12ba81185ee181ce5#7be1316ff4179ae0935314e12ba81185ee181ce5
       - conda_source: postgres-mojo[eed1d21b] @ git+https://github.com/magmalake/postgres.mojo?rev=0372a7ce8cc4d44307f1f9853c5e931e973bd313#0372a7ce8cc4d44307f1f9853c5e931e973bd313
       - conda_source: sqlite-mojo[4f08f611] @ git+https://github.com/magmalake/sqlite.mojo?rev=fa7a325f59b93ca3d8c0e1c368f9231f89ffe7c4#fa7a325f59b93ca3d8c0e1c368f9231f89ffe7c4
       - conda_source: threads-mojo[74425e72] @ git+https://github.com/magmalake/threads.mojo?rev=d75b7b6b69eea084b1b86239c704f93cc6d13a13#d75b7b6b69eea084b1b86239c704f93cc6d13a13
@@ -180,7 +180,7 @@ environments:
       - conda_source: arrow-mlake-mojo[d8126f88] @ git+https://github.com/magmalake/arrow-mlake.mojo?rev=7fac0346d5c9cb46c90048ac1098d2d3d6fab0d1#7fac0346d5c9cb46c90048ac1098d2d3d6fab0d1
       - conda_source: evloop-mojo[c98b4654] @ git+https://github.com/magmalake/evloop.mojo?rev=980207c3901d2261c452c37638881ab135efcd7e#980207c3901d2261c452c37638881ab135efcd7e
       - conda_source: memory-region-mojo[2740d99b] @ git+https://github.com/magmalake/memory-region.mojo?rev=3d3e62fe6dcee35a98aa41506b18d2406fc608e4#3d3e62fe6dcee35a98aa41506b18d2406fc608e4
-      - conda_source: objectstore-mojo[ba6128e7] @ git+https://github.com/magmalake/objectstore.mojo?rev=deedab958b60e67b93e67a8181793c589df12f88#deedab958b60e67b93e67a8181793c589df12f88
+      - conda_source: objectstore-mojo[687cba94] @ git+https://github.com/magmalake/objectstore.mojo?rev=7be1316ff4179ae0935314e12ba81185ee181ce5#7be1316ff4179ae0935314e12ba81185ee181ce5
       - conda_source: threads-mojo[97f66b18] @ git+https://github.com/magmalake/threads.mojo?rev=d75b7b6b69eea084b1b86239c704f93cc6d13a13#d75b7b6b69eea084b1b86239c704f93cc6d13a13
       linux-aarch64:
       - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/_openmp_mutex-4.5-20_gnu.conda
@@ -212,7 +212,7 @@ environments:
       - conda_source: arrow-mlake-mojo[8e45bf40] @ git+https://github.com/magmalake/arrow-mlake.mojo?rev=7fac0346d5c9cb46c90048ac1098d2d3d6fab0d1#7fac0346d5c9cb46c90048ac1098d2d3d6fab0d1
       - conda_source: evloop-mojo[9cb23181] @ git+https://github.com/magmalake/evloop.mojo?rev=980207c3901d2261c452c37638881ab135efcd7e#980207c3901d2261c452c37638881ab135efcd7e
       - conda_source: memory-region-mojo[eb210a78] @ git+https://github.com/magmalake/memory-region.mojo?rev=3d3e62fe6dcee35a98aa41506b18d2406fc608e4#3d3e62fe6dcee35a98aa41506b18d2406fc608e4
-      - conda_source: objectstore-mojo[e5fc6522] @ git+https://github.com/magmalake/objectstore.mojo?rev=deedab958b60e67b93e67a8181793c589df12f88#deedab958b60e67b93e67a8181793c589df12f88
+      - conda_source: objectstore-mojo[ca84f890] @ git+https://github.com/magmalake/objectstore.mojo?rev=7be1316ff4179ae0935314e12ba81185ee181ce5#7be1316ff4179ae0935314e12ba81185ee181ce5
       - conda_source: threads-mojo[419e0209] @ git+https://github.com/magmalake/threads.mojo?rev=d75b7b6b69eea084b1b86239c704f93cc6d13a13#d75b7b6b69eea084b1b86239c704f93cc6d13a13
       osx-arm64:
       - conda: https://conda.anaconda.org/conda-forge/noarch/ca-certificates-2026.11.20-hbd8a1cb_0.conda
@@ -238,7 +238,7 @@ environments:
       - conda_source: arrow-mlake-mojo[f3c5b9f8] @ git+https://github.com/magmalake/arrow-mlake.mojo?rev=7fac0346d5c9cb46c90048ac1098d2d3d6fab0d1#7fac0346d5c9cb46c90048ac1098d2d3d6fab0d1
       - conda_source: evloop-mojo[d3c0efba] @ git+https://github.com/magmalake/evloop.mojo?rev=980207c3901d2261c452c37638881ab135efcd7e#980207c3901d2261c452c37638881ab135efcd7e
       - conda_source: memory-region-mojo[2fbb0c28] @ git+https://github.com/magmalake/memory-region.mojo?rev=3d3e62fe6dcee35a98aa41506b18d2406fc608e4#3d3e62fe6dcee35a98aa41506b18d2406fc608e4
-      - conda_source: objectstore-mojo[5eb692b6] @ git+https://github.com/magmalake/objectstore.mojo?rev=deedab958b60e67b93e67a8181793c589df12f88#deedab958b60e67b93e67a8181793c589df12f88
+      - conda_source: objectstore-mojo[028574d5] @ git+https://github.com/magmalake/objectstore.mojo?rev=7be1316ff4179ae0935314e12ba81185ee181ce5#7be1316ff4179ae0935314e12ba81185ee181ce5
       - conda_source: threads-mojo[74425e72] @ git+https://github.com/magmalake/threads.mojo?rev=d75b7b6b69eea084b1b86239c704f93cc6d13a13#d75b7b6b69eea084b1b86239c704f93cc6d13a13
   embed:
     channels:
@@ -279,7 +279,7 @@ environments:
       - conda_source: encoder-mojo[fa60e967] @ git+https://github.com/magmalake/encoder.mojo?rev=4c0888059412b4bfe464b3f595b22b954c836e6f#4c0888059412b4bfe464b3f595b22b954c836e6f
       - conda_source: evloop-mojo[c98b4654] @ git+https://github.com/magmalake/evloop.mojo?rev=980207c3901d2261c452c37638881ab135efcd7e#980207c3901d2261c452c37638881ab135efcd7e
       - conda_source: memory-region-mojo[2740d99b] @ git+https://github.com/magmalake/memory-region.mojo?rev=3d3e62fe6dcee35a98aa41506b18d2406fc608e4#3d3e62fe6dcee35a98aa41506b18d2406fc608e4
-      - conda_source: objectstore-mojo[ba6128e7] @ git+https://github.com/magmalake/objectstore.mojo?rev=deedab958b60e67b93e67a8181793c589df12f88#deedab958b60e67b93e67a8181793c589df12f88
+      - conda_source: objectstore-mojo[687cba94] @ git+https://github.com/magmalake/objectstore.mojo?rev=7be1316ff4179ae0935314e12ba81185ee181ce5#7be1316ff4179ae0935314e12ba81185ee181ce5
       - conda_source: threads-mojo[97f66b18] @ git+https://github.com/magmalake/threads.mojo?rev=d75b7b6b69eea084b1b86239c704f93cc6d13a13#d75b7b6b69eea084b1b86239c704f93cc6d13a13
       linux-aarch64:
       - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/_openmp_mutex-4.5-20_gnu.conda
@@ -313,7 +313,7 @@ environments:
       - conda_source: encoder-mojo[7ee6f482] @ git+https://github.com/magmalake/encoder.mojo?rev=4c0888059412b4bfe464b3f595b22b954c836e6f#4c0888059412b4bfe464b3f595b22b954c836e6f
       - conda_source: evloop-mojo[9cb23181] @ git+https://github.com/magmalake/evloop.mojo?rev=980207c3901d2261c452c37638881ab135efcd7e#980207c3901d2261c452c37638881ab135efcd7e
       - conda_source: memory-region-mojo[eb210a78] @ git+https://github.com/magmalake/memory-region.mojo?rev=3d3e62fe6dcee35a98aa41506b18d2406fc608e4#3d3e62fe6dcee35a98aa41506b18d2406fc608e4
-      - conda_source: objectstore-mojo[e5fc6522] @ git+https://github.com/magmalake/objectstore.mojo?rev=deedab958b60e67b93e67a8181793c589df12f88#deedab958b60e67b93e67a8181793c589df12f88
+      - conda_source: objectstore-mojo[ca84f890] @ git+https://github.com/magmalake/objectstore.mojo?rev=7be1316ff4179ae0935314e12ba81185ee181ce5#7be1316ff4179ae0935314e12ba81185ee181ce5
       - conda_source: threads-mojo[419e0209] @ git+https://github.com/magmalake/threads.mojo?rev=d75b7b6b69eea084b1b86239c704f93cc6d13a13#d75b7b6b69eea084b1b86239c704f93cc6d13a13
       osx-arm64:
       - conda: https://conda.anaconda.org/conda-forge/noarch/ca-certificates-2026.11.20-hbd8a1cb_0.conda
@@ -341,7 +341,7 @@ environments:
       - conda_source: encoder-mojo[e5da81a7] @ git+https://github.com/magmalake/encoder.mojo?rev=4c0888059412b4bfe464b3f595b22b954c836e6f#4c0888059412b4bfe464b3f595b22b954c836e6f
       - conda_source: evloop-mojo[d3c0efba] @ git+https://github.com/magmalake/evloop.mojo?rev=980207c3901d2261c452c37638881ab135efcd7e#980207c3901d2261c452c37638881ab135efcd7e
       - conda_source: memory-region-mojo[2fbb0c28] @ git+https://github.com/magmalake/memory-region.mojo?rev=3d3e62fe6dcee35a98aa41506b18d2406fc608e4#3d3e62fe6dcee35a98aa41506b18d2406fc608e4
-      - conda_source: objectstore-mojo[5eb692b6] @ git+https://github.com/magmalake/objectstore.mojo?rev=deedab958b60e67b93e67a8181793c589df12f88#deedab958b60e67b93e67a8181793c589df12f88
+      - conda_source: objectstore-mojo[028574d5] @ git+https://github.com/magmalake/objectstore.mojo?rev=7be1316ff4179ae0935314e12ba81185ee181ce5#7be1316ff4179ae0935314e12ba81185ee181ce5
       - conda_source: threads-mojo[74425e72] @ git+https://github.com/magmalake/threads.mojo?rev=d75b7b6b69eea084b1b86239c704f93cc6d13a13#d75b7b6b69eea084b1b86239c704f93cc6d13a13
   fmt:
     channels:
@@ -552,7 +552,7 @@ environments:
       - conda_source: evloop-mojo[c98b4654] @ git+https://github.com/magmalake/evloop.mojo?rev=980207c3901d2261c452c37638881ab135efcd7e#980207c3901d2261c452c37638881ab135efcd7e
       - conda_source: memory-region-mojo[2740d99b] @ git+https://github.com/magmalake/memory-region.mojo?rev=3d3e62fe6dcee35a98aa41506b18d2406fc608e4#3d3e62fe6dcee35a98aa41506b18d2406fc608e4
       - conda_source: mozz_mlake[53dfdd16] @ git+https://github.com/magmalake/mozz_mlake?rev=cf1b6831a2b128fed798215ce691ef8cb63d59e0#cf1b6831a2b128fed798215ce691ef8cb63d59e0
-      - conda_source: objectstore-mojo[ba6128e7] @ git+https://github.com/magmalake/objectstore.mojo?rev=deedab958b60e67b93e67a8181793c589df12f88#deedab958b60e67b93e67a8181793c589df12f88
+      - conda_source: objectstore-mojo[687cba94] @ git+https://github.com/magmalake/objectstore.mojo?rev=7be1316ff4179ae0935314e12ba81185ee181ce5#7be1316ff4179ae0935314e12ba81185ee181ce5
       - conda_source: threads-mojo[97f66b18] @ git+https://github.com/magmalake/threads.mojo?rev=d75b7b6b69eea084b1b86239c704f93cc6d13a13#d75b7b6b69eea084b1b86239c704f93cc6d13a13
       linux-aarch64:
       - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/_openmp_mutex-4.5-20_gnu.conda
@@ -610,7 +610,7 @@ environments:
       - conda_source: evloop-mojo[9cb23181] @ git+https://github.com/magmalake/evloop.mojo?rev=980207c3901d2261c452c37638881ab135efcd7e#980207c3901d2261c452c37638881ab135efcd7e
       - conda_source: memory-region-mojo[eb210a78] @ git+https://github.com/magmalake/memory-region.mojo?rev=3d3e62fe6dcee35a98aa41506b18d2406fc608e4#3d3e62fe6dcee35a98aa41506b18d2406fc608e4
       - conda_source: mozz_mlake[fcc7171a] @ git+https://github.com/magmalake/mozz_mlake?rev=cf1b6831a2b128fed798215ce691ef8cb63d59e0#cf1b6831a2b128fed798215ce691ef8cb63d59e0
-      - conda_source: objectstore-mojo[e5fc6522] @ git+https://github.com/magmalake/objectstore.mojo?rev=deedab958b60e67b93e67a8181793c589df12f88#deedab958b60e67b93e67a8181793c589df12f88
+      - conda_source: objectstore-mojo[ca84f890] @ git+https://github.com/magmalake/objectstore.mojo?rev=7be1316ff4179ae0935314e12ba81185ee181ce5#7be1316ff4179ae0935314e12ba81185ee181ce5
       - conda_source: threads-mojo[419e0209] @ git+https://github.com/magmalake/threads.mojo?rev=d75b7b6b69eea084b1b86239c704f93cc6d13a13#d75b7b6b69eea084b1b86239c704f93cc6d13a13
       osx-arm64:
       - conda: https://conda.anaconda.org/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
@@ -662,7 +662,7 @@ environments:
       - conda_source: evloop-mojo[d3c0efba] @ git+https://github.com/magmalake/evloop.mojo?rev=980207c3901d2261c452c37638881ab135efcd7e#980207c3901d2261c452c37638881ab135efcd7e
       - conda_source: memory-region-mojo[2fbb0c28] @ git+https://github.com/magmalake/memory-region.mojo?rev=3d3e62fe6dcee35a98aa41506b18d2406fc608e4#3d3e62fe6dcee35a98aa41506b18d2406fc608e4
       - conda_source: mozz_mlake[575abd04] @ git+https://github.com/magmalake/mozz_mlake?rev=cf1b6831a2b128fed798215ce691ef8cb63d59e0#cf1b6831a2b128fed798215ce691ef8cb63d59e0
-      - conda_source: objectstore-mojo[5eb692b6] @ git+https://github.com/magmalake/objectstore.mojo?rev=deedab958b60e67b93e67a8181793c589df12f88#deedab958b60e67b93e67a8181793c589df12f88
+      - conda_source: objectstore-mojo[028574d5] @ git+https://github.com/magmalake/objectstore.mojo?rev=7be1316ff4179ae0935314e12ba81185ee181ce5#7be1316ff4179ae0935314e12ba81185ee181ce5
       - conda_source: threads-mojo[74425e72] @ git+https://github.com/magmalake/threads.mojo?rev=d75b7b6b69eea084b1b86239c704f93cc6d13a13#d75b7b6b69eea084b1b86239c704f93cc6d13a13
   ray:
     channels:
@@ -11876,8 +11876,8 @@ packages:
   - conda: https://conda.modular.com/max/linux-aarch64/mojo-compiler-1.3.0-release.conda
   - conda: https://conda.modular.com/max/noarch/mblack-26.8.0-release.conda
   - conda: https://conda.modular.com/max/noarch/mojo-python-1.3.0-libpython_release.conda
-- conda_source: objectstore-mojo[5eb692b6] @ git+https://github.com/magmalake/objectstore.mojo?rev=deedab958b60e67b93e67a8181793c589df12f88#deedab958b60e67b93e67a8181793c589df12f88
-  version: 0.8.0
+- conda_source: objectstore-mojo[028574d5] @ git+https://github.com/magmalake/objectstore.mojo?rev=7be1316ff4179ae0935314e12ba81185ee181ce5#7be1316ff4179ae0935314e12ba81185ee181ce5
+  version: 0.8.1
   build: h60d57d3_0
   subdir: osx-arm64
   variants:
@@ -11932,8 +11932,8 @@ packages:
   - conda: https://conda.modular.com/max/noarch/mojo-python-1.3.0-libpython_release.conda
   - conda: https://conda.modular.com/max/osx-arm64/mojo-compiler-1.3.0-release.conda
   - conda_source: evloop-mojo[d3c0efba] @ git+https://github.com/magmalake/evloop.mojo?rev=980207c3901d2261c452c37638881ab135efcd7e#980207c3901d2261c452c37638881ab135efcd7e
-- conda_source: objectstore-mojo[ba6128e7] @ git+https://github.com/magmalake/objectstore.mojo?rev=deedab958b60e67b93e67a8181793c589df12f88#deedab958b60e67b93e67a8181793c589df12f88
-  version: 0.8.0
+- conda_source: objectstore-mojo[687cba94] @ git+https://github.com/magmalake/objectstore.mojo?rev=7be1316ff4179ae0935314e12ba81185ee181ce5#7be1316ff4179ae0935314e12ba81185ee181ce5
+  version: 0.8.1
   build: hb0f4dca_0
   subdir: linux-64
   variants:
@@ -11996,8 +11996,8 @@ packages:
   - conda: https://conda.modular.com/max/linux-64/mojo-compiler-1.3.0-release.conda
   - conda: https://conda.modular.com/max/noarch/mojo-python-1.3.0-nolibpython_release.conda
   - conda_source: evloop-mojo[c98b4654] @ git+https://github.com/magmalake/evloop.mojo?rev=980207c3901d2261c452c37638881ab135efcd7e#980207c3901d2261c452c37638881ab135efcd7e
-- conda_source: objectstore-mojo[e5fc6522] @ git+https://github.com/magmalake/objectstore.mojo?rev=deedab958b60e67b93e67a8181793c589df12f88#deedab958b60e67b93e67a8181793c589df12f88
-  version: 0.8.0
+- conda_source: objectstore-mojo[ca84f890] @ git+https://github.com/magmalake/objectstore.mojo?rev=7be1316ff4179ae0935314e12ba81185ee181ce5#7be1316ff4179ae0935314e12ba81185ee181ce5
+  version: 0.8.1
   build: he8cfe8b_0
   subdir: linux-aarch64
   variants:

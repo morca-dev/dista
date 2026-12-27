@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-26
+
 ### Changed
 
-- Pins objectstore-mojo 0.8.0, which no longer uses libcurl. `http_proxy` and
+- Pins objectstore-mojo 0.8.1, which no longer uses libcurl. `http_proxy` and
   the other proxy variables are no longer read.
 
 ## [0.9.7] - 2026-12-25
