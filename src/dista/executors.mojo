@@ -50,7 +50,6 @@ from threads import (
     CondVar,
     Mutex,
     OpaquePtr,
-    StartFn,
     ThreadHandle,
     num_cpus,
 )
