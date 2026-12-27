@@ -27,7 +27,7 @@ are gone, and the flow must fail with a message naming the `Reduce` and the
 partition, leaving nothing held at the head.
 """
 
-from std.ffi import c_int, external_call
+import libc
 from std.os import getenv
 from std.os.path import exists
 from std.time import sleep
@@ -54,7 +54,7 @@ def _dir() -> String:
 
 def _mark(name: String, lines: Int = 1) raises:
     """Appends `lines` lines to `FLOW_LOSS_DIR/<name>-<pid>`."""
-    var pid = external_call["getpid", c_int]()
+    var pid = libc.getpid()
     with open(String(_dir(), "/", name, "-", pid), "a") as f:
         for _ in range(lines):
             f.write("1\n")

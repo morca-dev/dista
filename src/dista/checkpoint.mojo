@@ -17,7 +17,7 @@ count u64, that many pairs of u64s, the state through the codec. Calls
 resent after a head restart that it already includes aren't run again.
 """
 
-from std.ffi import c_int, external_call
+import libc
 from std.os import getenv
 
 from objectstore import FileIOResolver, parse_uri
@@ -78,12 +78,7 @@ def write_checkpoint(location: String, data: Span[UInt8, _]) raises:
     var final = uri.local_path()
     var tmp = String(final, ".tmp")
     fio.new_output(tmp).overwrite(data)
-    if (
-        external_call["rename", c_int](
-            tmp.as_c_string_span(), final.as_c_string_span()
-        )
-        != 0
-    ):
+    if libc.rename(tmp.as_c_string_span(), final.as_c_string_span()) != 0:
         raise Error("could not move ", tmp, " into place")
 
 

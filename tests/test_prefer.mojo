@@ -13,7 +13,8 @@ task runs on the worker it asked for, and still runs, at once, when that
 worker is busy, unknown or killed.
 """
 
-from std.ffi import c_int, external_call
+import libc
+from std.ffi import c_int
 from std.testing import TestSuite, assert_equal, assert_true
 from std.time import perf_counter_ns, sleep
 
@@ -51,7 +52,7 @@ def nap(ms: Int) -> Int:
 
 def pid(x: Int) -> Int:
     """The worker's process ID."""
-    return Int(external_call["getpid", c_int]())
+    return Int(libc.getpid())
 
 
 def count_to(n: Int, mut out: Emit[Int]) raises:
@@ -482,7 +483,7 @@ def test_in_local_mode_a_task_runs_where_asked_and_never_waits() raises:
     assert_equal(rt.get(long), 3000)
     assert_equal(_span_worker(rt, long.id), workers[0])
 
-    _ = external_call["kill", c_int](c_int(pids[1]), c_int(9))
+    _ = libc.kill(c_int(pids[1]), c_int(9))
     var t1 = perf_counter_ns()
     while len(rt.workers()) != 1:
         assert_true(_seconds_since(t1) < 10.0, "the head never saw it go")
@@ -491,9 +492,7 @@ def test_in_local_mode_a_task_runs_where_asked_and_never_waits() raises:
     var moved = rt.remote[Pid](0, prefer=workers[1])
     assert_equal(rt.get(moved), pids[0])
     var status = Array[c_int, 1](fill=0)
-    _ = external_call["waitpid", c_int](
-        c_int(pids[1]), status.unsafe_ptr(), c_int(0)
-    )
+    _ = libc.waitpid(c_int(pids[1]), status.unsafe_ptr(), c_int(0))
 
 
 def main() raises:

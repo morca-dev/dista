@@ -10,7 +10,8 @@ closed peer is kept from raising SIGPIPE; `platform_map` picks the right value
 for each.
 """
 
-from std.ffi import c_int, c_uint, external_call, get_errno
+import libc
+from std.ffi import c_int, c_size_t, c_uint, get_errno
 from std.memory import Pointer, stack_allocation
 from std.os import getenv
 from std.sys.info import CompilationTarget, platform_map
@@ -46,10 +47,7 @@ comptime SO_ERROR: c_int = c_int(_pm["SO_ERROR", linux=4, macos=0x1007]())
 # Every connected socket is non-blocking (O_NONBLOCK), and the calls that
 # should wait, `write_all` and `read_into`, wait in `poll`. MSG_DONTWAIT alone
 # isn't enough: macOS blocks a send with it once the socket's buffer is full,
-# so a peer that stopped reading stalled the head's whole event loop. Setting
-# O_NONBLOCK needs fcntl, which is variadic: Apple's arm64 ABI passes the
-# variadic argument on the stack, which `num_fixed_args` tells
-# `external_call`.
+# so a peer that stopped reading stalled the head's whole event loop.
 comptime F_GETFL: c_int = 3
 comptime F_SETFL: c_int = 4
 comptime O_NONBLOCK: c_int = c_int(_pm["O_NONBLOCK", linux=0x800, macos=0x4]())
@@ -103,12 +101,7 @@ def resolve_ipv4(host: String) raises -> Array[UInt8, 4]:
     var slot = stack_allocation[1, UInt64]()
     slot[] = 0
     var name = host
-    var rc = external_call["getaddrinfo", Int32](
-        Int(name.as_c_string_span().ptr()),
-        Int(0),
-        Int(hints),
-        Int(slot),
-    )
+    var rc = libc.getaddrinfo(name.as_c_string_span(), hints, slot)
     if rc != 0 or slot[] == 0:
         raise Error("cannot resolve host ", host, " (getaddrinfo ", rc, ")")
     var head = Int(slot[])
@@ -123,7 +116,7 @@ def resolve_ipv4(host: String) raises -> Array[UInt8, 4]:
         var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=sa)
         for i in range(4):
             ip[i] = p.unsafe_offset(4 + i)[]
-    _ = external_call["freeaddrinfo", NoneType](
+    libc.freeaddrinfo(
         Pointer[NoneType, MutUnsafeUntrackedOrigin](unsafe_from_address=head)
     )
     if sa == 0:
@@ -131,48 +124,15 @@ def resolve_ipv4(host: String) raises -> Array[UInt8, 4]:
     return ip^
 
 
-# The libc calls that Mosaad-M/tcp and tls also declare. Mojo allows one
-# signature per C symbol in a program, so these are declared exactly as tcp
-# does (`Int` addresses, `Int32` ints) and a binary can import both.
-def _send(fd: Int32, buf_addr: Int, length: Int, flags: Int32) -> Int:
-    return external_call["send", Int](fd, buf_addr, length, flags)
-
-
-def _recv(fd: Int32, buf_addr: Int, length: Int, flags: Int32) -> Int:
-    return external_call["recv", Int](fd, buf_addr, length, flags)
-
-
-def _c_connect(fd: Int32, addr: Int, addrlen: Int32) -> Int32:
-    return external_call["connect", Int32](fd, addr, addrlen)
-
-
 def close_fd(fd: Int32) -> Int32:
-    """`close(2)`: the only declaration of it in dista."""
-    return external_call["close", Int32](fd)
-
-
-def _setsockopt(
-    fd: Int32, level: Int32, name: Int32, value: Int, length: Int32
-) -> Int32:
-    return external_call["setsockopt", Int32](fd, level, name, value, length)
-
-
-def _getsockopt(
-    fd: Int32, level: Int32, name: Int32, value: Int, length_addr: Int
-) -> Int32:
-    return external_call["getsockopt", Int32](
-        fd, level, name, value, length_addr
-    )
-
-
-def _c_poll(fds_addr: Int, nfds: Int, timeout_ms: Int32) -> Int32:
-    return external_call["poll", Int32](fds_addr, nfds, timeout_ms)
+    """`close(2)`."""
+    return libc.close(fd)
 
 
 def send_some(fd: c_int, data: Pointer[UInt8, _], size: Int) raises -> Int:
     """Sends what the socket takes without blocking. Returns the bytes sent."""
     while True:
-        var n = _send(fd, Int(data), size, MSG_NOSIGNAL | MSG_DONTWAIT)
+        var n = libc.send(fd, data, c_size_t(size), MSG_NOSIGNAL | MSG_DONTWAIT)
         if n >= 0:
             return Int(n)
         var e = get_errno().value
@@ -182,13 +142,13 @@ def send_some(fd: c_int, data: Pointer[UInt8, _], size: Int) raises -> Int:
             _fail("send")
 
 
-def recv_some(fd: c_int, buf: Pointer[UInt8, _], size: Int) raises -> Int:
+def recv_some(fd: c_int, buf: MutPointer[UInt8, _], size: Int) raises -> Int:
     """Reads what has arrived, without blocking.
 
     Returns the bytes read, 0 at end of stream, or -1 if nothing is waiting.
     """
     while True:
-        var n = _recv(fd, Int(buf), size, MSG_DONTWAIT)
+        var n = libc.recv(fd, buf, c_size_t(size), MSG_DONTWAIT)
         if n >= 0:
             return Int(n)
         var e = get_errno().value
@@ -199,11 +159,8 @@ def recv_some(fd: c_int, buf: Pointer[UInt8, _], size: Int) raises -> Int:
 
 
 def fcntl(fd: c_int, cmd: c_int, arg: c_int) -> c_int:
-    """`fcntl(2)` with one int argument: the only declaration of it in dista,
-    since two with different signatures don't link."""
-    # Two fixed arguments, then the variadic one, where Apple's arm64 ABI
-    # expects it.
-    return external_call["fcntl", c_int, num_fixed_args=2](fd, cmd, arg)
+    """`fcntl(2)` with one int argument."""
+    return libc.fcntl(fd, cmd, arg)
 
 
 def set_nonblocking(fd: c_int) -> Bool:
@@ -220,17 +177,17 @@ def _wait_for(fd: c_int, event: Int16) raises:
 
 
 def _new_socket() raises -> c_int:
-    var fd = external_call["socket", c_int](AF_INET, SOCK_STREAM, c_int(0))
+    var fd = libc.socket(AF_INET, SOCK_STREAM, c_int(0))
     if fd < 0:
         _fail("socket")
     var one = stack_allocation[1, c_int]()
     one[] = 1
-    _ = _setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, Int(one), c_int(4))
+    _ = libc.setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, one, 4)
     # Frames are small request/response pairs: without this, Nagle's algorithm
     # and delayed ACKs stall each one for milliseconds.
-    _ = _setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, Int(one), c_int(4))
+    _ = libc.setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, one, 4)
     comptime if not CompilationTarget.is_linux():
-        _ = _setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, Int(one), c_int(4))
+        _ = libc.setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, one, 4)
     set_keepalive(fd)
     return fd
 
@@ -247,7 +204,7 @@ def keepalive_seconds() -> Int:
 def _setopt(fd: c_int, level: c_int, name: c_int, value: Int):
     var v = stack_allocation[1, c_int]()
     v[] = c_int(value)
-    _ = _setsockopt(fd, level, name, Int(v), c_int(4))
+    _ = libc.setsockopt(fd, level, name, v, 4)
 
 
 def set_keepalive(fd: c_int):
@@ -280,7 +237,7 @@ def get_int_option(fd: c_int, level: c_int, name: c_int) -> Int:
     v[] = 0
     var len = stack_allocation[1, c_uint]()
     len[] = c_uint(4)
-    if _getsockopt(fd, level, name, Int(v), Int(len)) != 0:
+    if libc.getsockopt(fd, level, name, v, len) != 0:
         return -1
     return Int(v[])
 
@@ -298,20 +255,10 @@ def _refuse_self(fd: c_int) raises:
     var theirs = Array[UInt8, SOCKADDR_IN_SIZE](fill=0)
     var len = stack_allocation[1, c_uint]()
     len[] = c_uint(SOCKADDR_IN_SIZE)
-    if (
-        external_call["getsockname", c_int](
-            fd, mine.unsafe_ptr().unsafe_bitcast[NoneType](), len
-        )
-        != 0
-    ):
+    if libc.getsockname(fd, mine.unsafe_ptr(), len) != 0:
         return
     len[] = c_uint(SOCKADDR_IN_SIZE)
-    if (
-        external_call["getpeername", c_int](
-            fd, theirs.unsafe_ptr().unsafe_bitcast[NoneType](), len
-        )
-        != 0
-    ):
+    if libc.getpeername(fd, theirs.unsafe_ptr(), len) != 0:
         return
     # The port and the IPv4 address: bytes 2 to 8 of a sockaddr_in.
     for i in range(2, 8):
@@ -328,7 +275,7 @@ def socket_error(fd: c_int) -> c_int:
     err[] = 0
     var len = stack_allocation[1, c_uint]()
     len[] = c_uint(4)
-    if _getsockopt(fd, SOL_SOCKET, SO_ERROR, Int(err), Int(len)) != 0:
+    if libc.getsockopt(fd, SOL_SOCKET, SO_ERROR, err, len) != 0:
         return get_errno().value
     return err[]
 
@@ -342,7 +289,7 @@ def _connect(
     is a `poll` that can end."""
     var fd = _new_socket()
     _ = set_nonblocking(fd)
-    if _c_connect(fd, Int(addr.unsafe_ptr()), c_int(SOCKADDR_IN_SIZE)) != 0:
+    if libc.connect(fd, addr.unsafe_ptr(), SOCKADDR_IN_SIZE) != 0:
         var e = get_errno().value
         if e != EINPROGRESS and e != EINTR:
             _ = close_fd(fd)
@@ -411,7 +358,7 @@ struct Stream(Movable):
         var addr = _sockaddr(ip, port)
         var fd = _new_socket()
         _ = set_nonblocking(fd)
-        if _c_connect(fd, Int(addr.unsafe_ptr()), c_int(SOCKADDR_IN_SIZE)) != 0:
+        if libc.connect(fd, addr.unsafe_ptr(), SOCKADDR_IN_SIZE) != 0:
             var e = get_errno().value
             if e != EINPROGRESS and e != EINTR:
                 _ = close_fd(fd)
@@ -433,12 +380,7 @@ struct Stream(Movable):
         var addr = Array[UInt8, SOCKADDR_IN_SIZE](fill=0)
         var len = stack_allocation[1, c_uint]()
         len[] = c_uint(SOCKADDR_IN_SIZE)
-        if (
-            external_call["getsockname", c_int](
-                self.fd, addr.unsafe_ptr().unsafe_bitcast[NoneType](), len
-            )
-            != 0
-        ):
+        if libc.getsockname(self.fd, addr.unsafe_ptr(), len) != 0:
             _fail("getsockname")
         var ip = Array[UInt8, 4](fill=0)
         for i in range(4):
@@ -449,10 +391,10 @@ struct Stream(Movable):
         """Writes every byte of `data`."""
         var sent = 0
         while sent < len(data):
-            var n = _send(
+            var n = libc.send(
                 self.fd,
-                Int(data.unsafe_ptr().unsafe_offset(sent)),
-                len(data) - sent,
+                data.unsafe_ptr().unsafe_offset(sent),
+                c_size_t(len(data) - sent),
                 MSG_NOSIGNAL,
             )
             if n < 0:
@@ -465,7 +407,7 @@ struct Stream(Movable):
                 _fail("send")
             sent += Int(n)
 
-    def read_into(self, buf: Pointer[UInt8, _], size: Int) raises -> Int:
+    def read_into(self, buf: MutPointer[UInt8, _], size: Int) raises -> Int:
         """Reads exactly `size` bytes into `buf`.
 
         Returns `size`, or 0 when the peer closed before sending anything.
@@ -473,8 +415,8 @@ struct Stream(Movable):
         """
         var got = 0
         while got < size:
-            var n = _recv(
-                self.fd, Int(buf.unsafe_offset(got)), size - got, c_int(0)
+            var n = libc.recv(
+                self.fd, buf.unsafe_offset(got), c_size_t(size - got), 0
             )
             if n < 0:
                 var e = get_errno().value
@@ -509,19 +451,14 @@ def wall_ns() -> UInt64:
     monotonic clock only compares within one host.
     """
     var ts = Array[Int64, 2](fill=0)
-    _ = external_call["clock_gettime", c_int](c_int(0), ts.unsafe_ptr())
+    _ = libc.clock_gettime(c_int(0), ts.unsafe_ptr())
     return UInt64(ts[0]) * 1_000_000_000 + UInt64(ts[1])
 
 
 def stream_pair() raises -> List[Stream]:
     """Two connected local stream sockets, for tests and fuzzing."""
     var fds = Array[c_int, 2](fill=0)
-    if (
-        external_call["socketpair", c_int](
-            c_int(1), c_int(1), c_int(0), fds.unsafe_ptr()
-        )
-        != 0
-    ):
+    if libc.socketpair(c_int(1), c_int(1), c_int(0), fds.unsafe_ptr()) != 0:
         _fail("socketpair")
     var out = List[Stream]()
     out.append(Stream(fds[0]))
@@ -550,31 +487,26 @@ struct Listener(Movable):
             Array[UInt8, 4](fill=0), port
         ) if any_interface else _loopback(port)
         if (
-            external_call["bind", c_int](
+            libc.bind(
                 self.fd,
-                addr.unsafe_ptr().unsafe_bitcast[NoneType](),
+                addr.unsafe_ptr(),
                 c_uint(SOCKADDR_IN_SIZE),
             )
             != 0
         ):
             _fail("bind")
-        if external_call["listen", c_int](self.fd, c_int(backlog)) != 0:
+        if libc.listen(self.fd, c_int(backlog)) != 0:
             _fail("listen")
         var len = stack_allocation[1, c_uint]()
         len[] = c_uint(SOCKADDR_IN_SIZE)
-        if (
-            external_call["getsockname", c_int](
-                self.fd, addr.unsafe_ptr().unsafe_bitcast[NoneType](), len
-            )
-            != 0
-        ):
+        if libc.getsockname(self.fd, addr.unsafe_ptr(), len) != 0:
             _fail("getsockname")
         self.port = (Int(addr[2]) << 8) | Int(addr[3])
 
     def accept(self) raises -> Stream:
         """Waits for the next connection."""
         while True:
-            var fd = external_call["accept", c_int](self.fd, Int(0), Int(0))
+            var fd = libc.accept(self.fd)
             if fd >= 0:
                 # Accepted sockets don't reliably inherit the listener's
                 # keepalive settings.
@@ -615,7 +547,7 @@ def poll(
         at.unsafe_bitcast[Int32]().unsafe_write(Int32(fds[i]))
         at.unsafe_offset(4).unsafe_bitcast[Int16]().unsafe_write(events[i])
     while True:
-        var r = _c_poll(Int(base), n, c_int(timeout_ms))
+        var r = libc.poll(base, libc.nfds_t(n), c_int(timeout_ms))
         if r >= 0:
             break
         if get_errno().value != EINTR:
@@ -646,7 +578,7 @@ def poll_readable(fds: List[c_int], timeout_ms: Int = -1) raises -> List[Bool]:
 def fork() raises -> Int:
     """Forks the process. Returns 0 in the child, the child's pid in the parent.
     """
-    var pid = external_call["fork", c_int]()
+    var pid = libc.fork()
     if pid < 0:
         _fail("fork")
     return Int(pid)
@@ -657,7 +589,7 @@ def wait_child(pid: Int) -> Int:
     var status = stack_allocation[1, c_int]()
     status[] = 0
     while True:
-        var r = external_call["waitpid", c_int](c_int(pid), status, c_int(0))
+        var r = libc.waitpid(c_int(pid), status, c_int(0))
         if r >= 0 or get_errno().value != EINTR:
             return Int(status[])
 
@@ -668,7 +600,7 @@ def exit_now(code: Int):
     A forked worker leaves through here, so it never returns into the driver's
     `main` or flushes the driver's buffered output a second time.
     """
-    external_call["_exit", NoneType](c_int(code))
+    libc._exit(c_int(code))
 
 
 def addr_key(ip: Array[UInt8, 4], port: Int) -> String:

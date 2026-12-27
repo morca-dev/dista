@@ -14,7 +14,8 @@ with the store's room a quarter of the pieces, the rest spill, the result
 is exact, and the store and the spill directory are empty once the run
 ends."""
 
-from std.ffi import c_int, external_call
+import libc
+from std.ffi import c_int
 from std.os import listdir, makedirs, remove, setenv, unsetenv
 from std.os.path import exists
 from std.sys import CompilationTarget
@@ -177,7 +178,7 @@ def _rss_of(pid: Int) -> Int:
         # PROC_PIDTASKINFO (4): struct proc_taskinfo, whose second field is
         # pti_resident_size.
         var info = List[UInt8](length=96, fill=0)
-        var n = external_call["proc_pidinfo", c_int](
+        var n = libc.proc_pidinfo(
             c_int(pid), c_int(4), UInt64(0), info.unsafe_ptr(), c_int(96)
         )
         if n < 16:

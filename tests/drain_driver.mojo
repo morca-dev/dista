@@ -15,7 +15,7 @@ it as for any task, and its items move with the worker's other results: the
 driver reads each, exact, after the worker has left.
 """
 
-from std.ffi import c_int, external_call
+import libc
 from std.os import getenv
 from std.os.path import exists
 from std.time import sleep
@@ -49,7 +49,7 @@ def check(s: String) -> Int:
 
 def pid_then_items(n: Int, mut out: Emit[String]) raises:
     """Puts its worker's pid, then `n` results of `make`, in 1.5 s."""
-    out.put(String(external_call["getpid", c_int]()))
+    out.put(String(libc.getpid()))
     for k in range(n):
         sleep(1.5 / Float64(n))
         out.put(make(k))

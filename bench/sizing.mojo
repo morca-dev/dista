@@ -8,7 +8,8 @@ process of its own). Prints the wall time, tasks a second and the worker's
 peak resident memory (the largest child's, from `getrusage`).
 """
 
-from std.ffi import c_int, external_call
+import libc
+from std.ffi import c_int
 from std.os import getenv
 from std.sys.info import CompilationTarget
 from std.time import perf_counter_ns
@@ -37,7 +38,7 @@ comptime Churn = Task[Int, Int, churn]
 def _children_peak_mb() -> Int:
     """The peak resident memory of the largest child waited for, in MB."""
     var buf = List[UInt8](length=256, fill=0)
-    _ = external_call["getrusage", c_int](c_int(-1), buf.unsafe_ptr())
+    _ = libc.getrusage(c_int(-1), buf.unsafe_ptr())
     # ru_maxrss: after two timevals (32 bytes).
     var v = 0
     for k in range(8):

@@ -12,7 +12,8 @@ A signal handler can't reach a Mojo variable, so the pipe's write end is
 duplicated onto a fixed descriptor, `WAKE_FD`, which the handler writes to.
 """
 
-from std.ffi import c_int, external_call
+import libc
+from std.ffi import c_int
 
 from dista.socket import close_fd, fcntl
 
@@ -23,43 +24,42 @@ of 256 open files, and above what a process has open when it starts."""
 comptime _F_GETFD: c_int = 1
 
 
-def _on_sigterm(sig: c_int):
+def _on_sigterm(sig: c_int) abi("C"):
     # Only async-signal-safe calls in here: `_exit` is one.
-    external_call["_exit", NoneType](c_int(128) + sig)
+    libc._exit(c_int(128) + sig)
 
 
-def _wake(sig: c_int):
+def _wake(sig: c_int) abi("C"):
     # `write` is async-signal-safe too. It would block only on a full pipe,
     # which a few signals don't fill.
     var b = Array[UInt8, 1](fill=1)
-    _ = external_call["write", Int](WAKE_FD, b.unsafe_ptr(), 1)
+    _ = libc.write(WAKE_FD, b.unsafe_ptr(), 1)
 
 
 def exit_on_sigterm():
     """Makes SIGTERM end this process, even where it would be dropped."""
-    _ = external_call["signal", Int](SIGTERM, _on_sigterm)
+    _ = libc.signal(SIGTERM, _on_sigterm)
 
 
 def wake_on_sigterm() -> c_int:
     """Makes SIGTERM write a byte to a pipe, and returns its read end; or -1,
     with SIGTERM ending the process, if `WAKE_FD` is taken or the pipe can't
-    be made. Both ends block (setting O_NONBLOCK needs a variadic `fcntl`,
-    which `external_call` can't make on Apple's arm64), so read it only once
+    be made. Both ends block, so read it only once
     `poll` says it's readable."""
     if fcntl(WAKE_FD, _F_GETFD, 0) != -1:
         exit_on_sigterm()
         return -1
     var fds = Array[c_int, 2](fill=-1)
-    if external_call["pipe", c_int](fds.unsafe_ptr()) != 0:
+    if libc.pipe(fds.unsafe_ptr()) != 0:
         exit_on_sigterm()
         return -1
-    if external_call["dup2", c_int](fds[1], WAKE_FD) != WAKE_FD:
+    if libc.dup2(fds[1], WAKE_FD) != WAKE_FD:
         _ = close_fd(fds[0])
         _ = close_fd(fds[1])
         exit_on_sigterm()
         return -1
     _ = close_fd(fds[1])
-    _ = external_call["signal", Int](SIGTERM, _wake)
+    _ = libc.signal(SIGTERM, _wake)
     return fds[0]
 
 
@@ -67,4 +67,4 @@ def take_wakes(fd: c_int) -> Int:
     """Reads, once, the bytes SIGTERMs wrote to `fd`, which `poll` found
     readable; how many there were."""
     var buf = Array[UInt8, 16](fill=0)
-    return max(external_call["read", Int](fd, buf.unsafe_ptr(), 16), 0)
+    return max(libc.read(fd, buf.unsafe_ptr(), 16), 0)

@@ -16,7 +16,7 @@ nothing is asked of it, to see that the last worker doesn't spin on the
 closed connection. `PEER_LOSS_DONE` names the file that says it's checked.
 """
 
-from std.ffi import c_int, external_call
+import libc
 from std.os import getenv
 from std.os.path import exists
 from std.time import sleep
@@ -29,7 +29,7 @@ comptime USES = 6
 def make(i: Int) -> String:
     """A result too large to go through the head, ending with this worker's
     process ID."""
-    return String("x") * 200_000 + String(external_call["getpid", c_int]())
+    return String("x") * 200_000 + String(libc.getpid())
 
 
 def use(s: String) -> Int:

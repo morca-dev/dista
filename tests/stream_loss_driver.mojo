@@ -10,7 +10,7 @@ for `<mode>.go`, which the script makes once it has killed that worker.
   the worker-lost rule a `TaskMany` has.
 """
 
-from std.ffi import c_int, external_call
+import libc
 from std.os import getenv
 from std.os.path import exists
 from std.time import sleep
@@ -33,7 +33,7 @@ def gated(mode: Int, mut out: Emit[Int]) raises:
     if mode == 2:
         for k in range(3):
             out.put(k)
-    var pid = external_call["getpid", c_int]()
+    var pid = libc.getpid()
     with open(String(dir, "/", mode, ".pid"), "w") as f:
         f.write(String(pid))
     _wait_for(String(dir, "/", mode, ".go"))

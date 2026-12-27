@@ -28,7 +28,8 @@ host name, the file's path ("" when it's only in memory) and the exact size,
 since mapped files are padded.
 """
 
-from std.ffi import c_int, c_size_t, external_call
+import libc
+from std.ffi import c_int, c_size_t
 from std.memory import stack_allocation
 from std.os import getenv
 from std.sys.info import CompilationTarget
@@ -53,12 +54,7 @@ def node_name() -> String:
     var buf = stack_allocation[256, UInt8]()
     for i in range(256):
         buf.unsafe_offset(i).unsafe_write(0)
-    if (
-        external_call["gethostname", c_int](
-            buf.unsafe_bitcast[NoneType](), c_size_t(255)
-        )
-        != 0
-    ):
+    if libc.gethostname(buf, c_size_t(255)) != 0:
         return String("unknown-host")
     var n = 0
     while n < 255 and buf.unsafe_offset(n)[] != 0:
@@ -74,7 +70,7 @@ def worker_token() -> UInt64:
     """A number naming one worker's files, so that no two workers, on this
     host or another, write the same file name: a hash of the host name, the
     process ID and a nanosecond clock."""
-    var pid = external_call["getpid", c_int]()
+    var pid = libc.getpid()
     var seed = String(node_name(), "/", Int(pid), "/", Int(perf_counter_ns()))
     var h: UInt64 = 0xCBF29CE484222325
     for b in seed.as_bytes():
@@ -85,7 +81,7 @@ def worker_token() -> UInt64:
 
 def _exists(path: String) -> Bool:
     var p = path
-    return external_call["access", c_int](p.as_c_string_span(), _F_OK) == 0
+    return libc.access(p.as_c_string_span(), _F_OK) == 0
 
 
 def store_dir() -> String:
@@ -106,7 +102,7 @@ def store_dir() -> String:
 
 def remove_file(path: String):
     var p = path
-    _ = external_call["unlink", c_int](p.as_c_string_span())
+    _ = libc.unlink(p.as_c_string_span())
 
 
 def write_shared(path: String, data: Span[UInt8, _]) raises:
@@ -122,7 +118,7 @@ def write_shared(path: String, data: Span[UInt8, _]) raises:
     var fd = open_file(tmp, 1 | o_creat() | o_trunc())  # O_WRONLY
     var done = 0
     while done < len(data):
-        var n = external_call["write", Int](
+        var n = libc.write(
             Int32(fd),
             data.unsafe_ptr().unsafe_offset(done),
             c_size_t(len(data) - done),
@@ -134,12 +130,7 @@ def write_shared(path: String, data: Span[UInt8, _]) raises:
         done += n
     close_fd(fd)
     var final = path
-    if (
-        external_call["rename", c_int](
-            tmp.as_c_string_span(), final.as_c_string_span()
-        )
-        != 0
-    ):
+    if libc.rename(tmp.as_c_string_span(), final.as_c_string_span()) != 0:
         remove_file(tmp)
         raise Error("could not move ", tmp, " into place")
 

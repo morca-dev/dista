@@ -10,7 +10,7 @@ from std.testing import (
     assert_true,
 )
 
-from std.ffi import external_call
+import libc
 
 from dista.socket import exit_now
 from dista.store import node_name
@@ -111,7 +111,7 @@ def forward(mut r: Relay, mut c: Client, n: Int) raises -> Int:
 
 
 def process_name() -> String:
-    return String(node_name(), ":", external_call["getpid", Int32]())
+    return String(node_name(), ":", libc.getpid())
 
 
 @fieldwise_init

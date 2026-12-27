@@ -18,7 +18,8 @@ child's peak is the largest of every child this process has waited for.
     pixi run bench-fetch
 """
 
-from std.ffi import c_int, external_call
+import libc
+from std.ffi import c_int
 from std.os import getenv, setenv, unsetenv
 from std.sys.info import CompilationTarget
 from std.time import perf_counter_ns
@@ -45,9 +46,7 @@ def _peak_mb(who: c_int) -> Float64:
     """`getrusage(who)`'s `ru_maxrss` in MB: after two timevals, KiB on
     Linux, bytes on macOS."""
     var usage = List[Int64](length=18, fill=0)
-    _ = external_call["getrusage", c_int](
-        who, usage.unsafe_ptr().unsafe_bitcast[NoneType]()
-    )
+    _ = libc.getrusage(who, usage.unsafe_ptr())
     var peak = Float64(usage[4])
     comptime if CompilationTarget.is_linux():
         peak *= 1024

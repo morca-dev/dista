@@ -41,7 +41,8 @@ to a set of CPUs, such as `0-3/4-7` for E=2 (`parse_pin`), and
 EMBED_METRICS_PORT serves the head's `/metrics` on that port.
 """
 
-from std.ffi import c_int, external_call
+import libc
+from std.ffi import c_int
 from std.memory import bitcast
 from std.math import sqrt
 from std.os import getenv, listdir, makedirs, remove, setenv, unsetenv
@@ -214,7 +215,7 @@ struct EncoderState(Movable):
 
 
 def _pid() -> Int:
-    return Int(external_call["getpid", c_int]())
+    return Int(libc.getpid())
 
 
 def open_encoder() raises -> EncoderState:
@@ -357,12 +358,7 @@ def write_batch(v: Vectors) raises -> Written:
     var final = String(getenv("EMBED_OUT"), "/vectors/", name)
     var tmp = String(final, ".tmp-", _pid())
     write_file(tmp, b, BATCH)
-    if (
-        external_call["rename", c_int](
-            tmp.as_c_string_span(), final.as_c_string_span()
-        )
-        != 0
-    ):
+    if libc.rename(tmp.as_c_string_span(), final.as_c_string_span()) != 0:
         raise Error("could not move ", tmp, " into place")
     return Written(name^, n)
 
@@ -383,9 +379,7 @@ def _rusage_peak_mb(who: Int) -> Float64:
     waited-for children: the largest of them), which follows two timevals
     and is KiB on Linux, bytes on macOS."""
     var usage = List[Int64](length=18, fill=0)
-    _ = external_call["getrusage", c_int](
-        c_int(who), usage.unsafe_ptr().unsafe_bitcast[NoneType]()
-    )
+    _ = libc.getrusage(c_int(who), usage.unsafe_ptr())
     var peak = Float64(usage[4])
     comptime if CompilationTarget.is_linux():
         peak *= 1024
@@ -482,24 +476,22 @@ def _spawn(log: String, cpus: List[Int] = List[Int]()) raises -> Int:
     var clog = path.as_c_string_span()
     var args = List[Int](length=2, fill=0)
     args[0] = Int(prog.unsafe_ptr())
-    var pid = Int(external_call["fork", c_int]())
+    var pid = Int(libc.fork())
     if pid < 0:
         raise Error("fork failed")
     if pid == 0:
         # O_WRONLY | O_CREAT | O_TRUNC, which differ between the two.
         var flags = 0x601 if CompilationTarget.is_macos() else 0x241
-        var fd = external_call["open", c_int, num_fixed_args=2](
-            clog, c_int(flags), c_int(0o644)
-        )
-        _ = external_call["dup2", c_int](fd, c_int(1))
-        _ = external_call["dup2", c_int](fd, c_int(2))
+        var fd = libc.open(clog, c_int(flags), c_int(0o644))
+        _ = libc.dup2(fd, c_int(1))
+        _ = libc.dup2(fd, c_int(2))
         comptime if CompilationTarget.is_linux():
             if len(cpus) > 0:
-                _ = external_call["sched_setaffinity", c_int](
+                _ = libc.sched_setaffinity(
                     c_int(0), Int(128), mask.unsafe_ptr()
                 )
-        _ = external_call["execv", c_int](cprog, args.unsafe_ptr())
-        external_call["_exit", NoneType](c_int(127))
+        _ = libc.execv(cprog, args.unsafe_ptr())
+        libc._exit(c_int(127))
     return pid
 
 
@@ -587,17 +579,17 @@ struct Cluster(Movable):
         each one's peak resident set (`ru_maxrss`, as `_rusage_peak_mb`
         reads it)."""
         for pid in self.pids:
-            _ = external_call["kill", c_int](c_int(pid), c_int(9))
+            _ = libc.kill(c_int(pid), c_int(9))
         var status = List[c_int](length=1, fill=0)
         var usage = List[Int64](length=18, fill=0)
         var out = List[Proc]()
         for k in range(len(self.pids)):
             usage[4] = 0
-            _ = external_call["wait4", c_int](
+            _ = libc.wait4(
                 c_int(self.pids[k]),
                 status.unsafe_ptr(),
                 c_int(0),
-                usage.unsafe_ptr().unsafe_bitcast[NoneType](),
+                usage.unsafe_ptr(),
             )
             var peak = Float64(usage[4])
             comptime if CompilationTarget.is_linux():

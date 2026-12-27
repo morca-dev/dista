@@ -31,7 +31,8 @@ names no object, so a worker from before ignores it. A worker sends
 tasks past its budget, though they wait at the worker rather than the head.
 """
 
-from std.ffi import c_int, external_call
+import libc
+from std.ffi import c_int
 from std.os import getenv
 from std.sys.info import CompilationTarget
 
@@ -416,8 +417,8 @@ def resident_bytes() -> Int:
         # PROC_PIDTASKINFO (4): struct proc_taskinfo, whose second field is
         # pti_resident_size.
         var info = List[UInt8](length=96, fill=0)
-        var pid = external_call["getpid", c_int]()
-        var n = external_call["proc_pidinfo", c_int](
+        var pid = libc.getpid()
+        var n = libc.proc_pidinfo(
             pid, c_int(4), UInt64(0), info.unsafe_ptr(), c_int(96)
         )
         if n < 16:
@@ -435,7 +436,7 @@ def resident_bytes() -> Int:
             var fields = text.split()
             if len(fields) < 2:
                 return 0
-            var page = Int(external_call["getpagesize", c_int]())
+            var page = Int(libc.getpagesize())
             return Int(fields[1]) * page
         except:
             return 0
