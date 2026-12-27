@@ -156,7 +156,7 @@ jobs:
       - uses: actions/checkout@v4
         with: {repository: magmalake/parquet.mojo, ref: 215cc3f3128913577ef6457888e1d7bb590f0d26, path: parquet.mojo}
       - uses: actions/checkout@v4
-        with: {repository: magmalake/iceberg.mojo, ref: ad9a22c7d8be5ff92f24964f4886adf9660ebb4c, path: iceberg.mojo}
+        with: {repository: magmalake/iceberg.mojo, ref: 18c5918db7e853d57d05da28ddac4044527535ff, path: iceberg.mojo}
       - uses: actions/checkout@v4
         with: {repository: magmalake/threads.mojo, ref: d75b7b6b69eea084b1b86239c704f93cc6d13a13, path: threads.mojo}
       - uses: actions/checkout@v4

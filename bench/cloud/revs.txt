@@ -4,7 +4,7 @@
 memory-region.mojo https://github.com/magmalake/memory-region.mojo.git 3d3e62fe6dcee35a98aa41506b18d2406fc608e4
 arrow-mlake.mojo https://github.com/magmalake/arrow-mlake.mojo.git 7fac0346d5c9cb46c90048ac1098d2d3d6fab0d1
 parquet.mojo https://github.com/magmalake/parquet.mojo.git 215cc3f3128913577ef6457888e1d7bb590f0d26
-iceberg.mojo https://github.com/magmalake/iceberg.mojo.git ad9a22c7d8be5ff92f24964f4886adf9660ebb4c
+iceberg.mojo https://github.com/magmalake/iceberg.mojo.git 18c5918db7e853d57d05da28ddac4044527535ff
 threads.mojo https://github.com/magmalake/threads.mojo.git d75b7b6b69eea084b1b86239c704f93cc6d13a13
 thrift.mojo https://github.com/magmalake/thrift.mojo.git 17d54dd01546e0cfd0f2e60ee163decfdaa3b5a4
 hashes.mojo https://github.com/magmalake/hashes.mojo.git 979edcd0dcd487eaf0a768b36bc4b65fb18b67c1
