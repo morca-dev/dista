@@ -18,6 +18,13 @@ def main() raises:
 | `DISTA_HEAD=host:port` | a driver that submits to that head |
 | neither | local mode: forks a head and `workers` workers, then drives them |
 
+With `Runtime(workers=4, spawn=True)` local mode starts its workers as new
+processes of this program instead of forking them. A task that calls
+`max.algorithm.parallelize` needs it (or `parallelize`'s worker count set to
+1): in a forked worker it hangs or crashes, since `fork` doesn't copy the Mojo
+runtime's threads. `main` runs again in each spawned worker, up to its
+`Runtime`, as in a cluster (`dista.spawn`).
+
 So a cluster runs one image everywhere, and the same program runs on a laptop
 unchanged. The registry is the runtime's parameter list: workers dispatch
 with a `comptime for` over it, and every process's hello carries a hash of it
@@ -46,6 +53,8 @@ an `ObjectRef` like a task does; `checkpoint` saves its state to
 `DISTA_CHECKPOINT_URI`; `kill` destroys it.
 """
 
+import libc
+from std.ffi import c_int
 from std.os import getenv, setenv, unsetenv
 
 from dista.auth import send_auth
@@ -65,6 +74,7 @@ from dista.frame import encode_groups
 from dista.head import Head
 from dista.signals import exit_on_sigterm
 from dista.socket import Listener, Stream, exit_now, fork, wait_child, wall_ns
+from dista.spawn import SpawnedAs, spawn_workers
 from dista.stream import StreamLike, StreamRef
 from dista.task import (
     ActorLike,
@@ -114,7 +124,12 @@ struct Runtime[*Ts: TaskLike](Movable):
     var _pids: List[Int]
 
     def __init__(
-        out self, workers: Int = 4, pipeline: Int = 2, groups: String = ""
+        out self,
+        workers: Int = 4,
+        pipeline: Int = 2,
+        groups: String = "",
+        *,
+        spawn: Bool = False,
     ) raises:
         """Starts this process in the role its environment names.
 
@@ -124,6 +139,10 @@ struct Runtime[*Ts: TaskLike](Movable):
             pipeline: Tasks in flight per worker, if this process runs a head.
             groups: Workers in groups to fork as well in local mode, as
                 `"gpu=1,io=2"`; ignored otherwise.
+            spawn: In local mode, start the workers as new processes of this
+                program, which can use threads (`parallelize`), instead of
+                forking them. What `main` does before this runs again in each.
+                Ignored otherwise.
         """
         Self._check_registry()
         var names = List[String]()
@@ -144,7 +163,20 @@ struct Runtime[*Ts: TaskLike](Movable):
             exit_now(0)
         if role == "worker":
             var at = getenv("DISTA_HEAD")
-            Self._work(connect_head(at), at, at)
+            var how = SpawnedAs(Self._registry_hash())
+            if how.spawned:
+                # Local mode's: it leaves with its head, as a forked one.
+                # Nor does it raise: `main` could catch that and go on as a
+                # driver, with workers of its own.
+                var code = 0
+                try:
+                    Self._work(connect_head(at), "", at, sharing=how.sharing)
+                except e:
+                    print("dista worker:", e)
+                    code = 1
+                exit_now(code)
+            else:
+                Self._work(connect_head(at), at, at)
             exit_now(0)
         if role != "":
             raise Error("DISTA_ROLE must be head or worker, got ", role)
@@ -193,6 +225,17 @@ struct Runtime[*Ts: TaskLike](Movable):
             for k in range(len(names)):
                 for _ in range(counts[k]):
                     group_of.append(names[k])
+            if spawn:
+                try:
+                    pids.extend(
+                        spawn_workers(group_of, port, Self._registry_hash())
+                    )
+                except e:
+                    # The head, which waits for a driver that won't come.
+                    _ = libc.kill(c_int(pid), c_int(9))
+                    _ = wait_child(pid)
+                    raise e^
+                group_of.clear()
             for ref g in group_of:
                 pid = fork()
                 if pid == 0:
