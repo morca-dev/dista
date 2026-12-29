@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Runtime(workers=4, spawn=True)` starts local mode's workers as new processes
+  of the program instead of forking them, so their tasks can call
+  `max.algorithm.parallelize`. In a forked worker, still the default, it hangs
+  or crashes (#171). The program's `main` runs again in each spawned worker, up
+  to its first `Runtime`.
+
 ## [0.10.1] - 2026-12-27
 
 ### Changed
