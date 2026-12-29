@@ -27,7 +27,7 @@ def main_ran_here(x: Int) raises -> Bool:
     return getenv("SPAWN_TEST_MAIN") == String(_pid())
 
 
-def where(x: Int) raises -> String:
+def env_here(x: Int) raises -> String:
     """The worker's group, and the variables that would make a program it
     starts a worker too."""
     var out = String(getenv("DISTA_GROUP"), "|")
@@ -42,8 +42,8 @@ def where(x: Int) raises -> String:
     return out^
 
 
-def where_gpu(x: Int) raises -> String:
-    return where(x)
+def env_here_gpu(x: Int) raises -> String:
+    return env_here(x)
 
 
 def square(x: Int) raises -> Int:
@@ -51,8 +51,8 @@ def square(x: Int) raises -> Int:
 
 
 comptime MainRan = Task[Int, Bool, main_ran_here]
-comptime Where = Task[Int, String, where]
-comptime WhereGpu = Task[Int, String, where_gpu, group="gpu"]
+comptime Where = Task[Int, String, env_here]
+comptime WhereGpu = Task[Int, String, env_here_gpu, group="gpu"]
 comptime Square = Task[Int, Int, square]
 comptime RT = Runtime[MainRan, Where, WhereGpu, Square]
 
