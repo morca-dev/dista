@@ -156,9 +156,11 @@ struct SpawnedAs(Movable):
             _ = unsetenv(name)
         if want != String(registry):
             print(
-                "dista worker: reached another Runtime than its driver's: with"
-                " spawn=True, a program's first Runtime must have the tasks of"
-                " the one that spawns",
+                (
+                    "dista worker: reached another Runtime than its driver's:"
+                    " with spawn=True, a program's first Runtime must have the"
+                    " tasks of the one that spawns"
+                ),
                 flush=True,
             )
             exit_now(1)
