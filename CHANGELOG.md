@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-31
+
 ### Changed
 
 - Pins objectstore-mojo 0.8.3, whose TLS comes from the
